@@ -1,0 +1,167 @@
+# 금연 기록 PWA
+
+아이폰 홈 화면에 설치해 앱처럼 쓰는 금연 앱입니다. 인터넷이 없어도 열리고, Vercel 서버가 알림을 보냅니다.
+
+## 들어 있는 것
+
+```
+public/                 화면(정적 파일)
+  index.html            화면 구조
+  styles.css            디자인
+  app.js                기능 전체 (기록은 기기 localStorage에 저장)
+  stages.js             회복 단계 17개와 알림 시점 (화면과 서버가 같이 씀)
+  sw.js                 서비스 워커: 오프라인 실행, 푸시 알림 표시
+  manifest.webmanifest  앱 이름, 아이콘, 전체 화면 실행 설정
+  icons/                앱 아이콘
+api/                    Vercel 함수 (알림 서버)
+  vapid.js              공개 키 전달
+  subscribe.js          알림 등록·갱신
+  unsubscribe.js        알림 해제
+  test.js               테스트 알림
+  cron.js               15분마다 실행돼 보낼 알림을 계산하고 보냄
+  _lib/                 공용 코드 (plan.js = 알림 계산, 테스트 있음)
+scripts/test-notify.mjs 알림 계산 테스트
+vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
+```
+
+## 알림 종류
+
+| 알림 | 언제 |
+| --- | --- |
+| 회복 단계·기념일 | 20분, 12시간, 1일, 3일, 1주, 2주, 1개월, 6주 … 20년 |
+| 매일 체크인 | 고른 시각 (기본 밤 9시) |
+| 흔들리는 시간 | 흡연 욕구 기록이 3개 이상이면, 가장 많이 흔들린 4시간대가 시작될 때 |
+
+서버에는 알림에 필요한 것만 저장합니다: 푸시 구독 주소, 금연 시작 시각, 하루 흡연량, 담뱃값, 알림 설정, 흔들리는 시각(시 단위). 끊는 이유, 보상, 기록 내용은 기기 밖으로 나가지 않습니다.
+
+---
+
+## 1. 배포하기 (터미널, 약 15분)
+
+준비물: Node.js 18 이상, Vercel 계정(무료 Hobby로 충분), 이메일 주소 하나.
+
+**1) 프로젝트 폴더로 이동하고 설치**
+
+```bash
+cd quit-pwa
+npm install
+npm test          # "ok: 17 stages ..." 가 나오면 정상
+```
+
+**2) 알림용 키(VAPID) 만들기**
+
+```bash
+npm run vapid
+```
+
+`Public Key`와 `Private Key`가 나옵니다. 둘 다 메모해 두세요. Private Key는 남에게 보여 주면 안 됩니다.
+
+**3) Vercel에 로그인하고 첫 배포**
+
+```bash
+npx vercel login
+npx vercel
+```
+
+질문에는 이렇게 답하면 됩니다.
+
+- Set up and deploy? → `Y`
+- Link to existing project? → `N`
+- Project name → `quit-pwa` (원하는 이름)
+- In which directory is your code located? → `./`
+- Want to modify these settings? → `N`
+
+**4) Redis 연결 (알림 등록 정보 저장용)**
+
+1. [vercel.com](https://vercel.com) → 방금 만든 프로젝트 → **Storage** 탭
+2. **Create Database** → **Upstash** (Redis) 선택 → 무료 플랜 → 지역은 서울과 가까운 곳(예: 도쿄)
+3. 프로젝트에 연결(Connect)할 때 Production, Preview, Development를 모두 체크
+
+연결하면 `KV_REST_API_URL`, `KV_REST_API_TOKEN` 환경 변수가 자동으로 들어갑니다. 화면 이름은 조금 다를 수 있어요. 직접 찾으려면 [Upstash 마켓플레이스 페이지](https://vercel.com/marketplace/upstash)에서 시작해도 됩니다.
+
+**5) 환경 변수 넣기**
+
+```bash
+npx vercel env add VAPID_PUBLIC_KEY production     # 2)의 Public Key 붙여넣기
+npx vercel env add VAPID_PRIVATE_KEY production    # 2)의 Private Key 붙여넣기
+npx vercel env add VAPID_SUBJECT production        # mailto:내이메일@example.com
+npx vercel env add CRON_SECRET production          # 아래 명령으로 만든 무작위 문자열
+```
+
+`CRON_SECRET` 값 만들기:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+```
+
+대시보드에서 넣어도 됩니다: 프로젝트 → **Settings** → **Environment Variables**.
+
+**6) 실제 주소로 배포**
+
+```bash
+npx vercel --prod
+```
+
+끝에 나오는 `https://quit-pwa-….vercel.app` 주소가 앱 주소입니다.
+
+**7) 확인**
+
+- 브라우저로 `https://앱주소/api/vapid` 를 열어 `{"key":"..."}` 가 보이면 키 설정 완료
+- 프로젝트 → **Logs** 에서 `/api/cron` 요청이 15분쯤마다 보이면 알림 스케줄 정상
+
+### 터미널 없이 배포하려면
+
+1. 이 폴더를 GitHub 저장소로 올립니다 (`.env` 파일은 올리지 마세요).
+2. Vercel 대시보드 → **Add New… → Project** → 저장소 **Import** → Framework Preset은 **Other** → **Deploy**
+3. 위 4), 5)를 대시보드에서 하고, **Deployments** 에서 마지막 배포를 **Redeploy** 합니다.
+4. VAPID 키 만들기만은 터미널 한 줄이 필요해요: `npx web-push@3.6.7 generate-vapid-keys`
+
+### 배포가 `schedules` 때문에 실패하면
+
+`schedules`(15분 실행)는 Vercel의 베타 기능입니다. 배포가 이 부분에서 실패하면 `vercel.json`의 `"schedules": {…}` 블록을 아래로 바꾸세요. 하루 한 번(한국 시각 밤 9시대) 실행되는 기존 Cron Jobs 방식입니다.
+
+```json
+"crons": [{ "path": "/api/cron", "schedule": "0 12 * * *" }]
+```
+
+이 경우 매일 체크인은 **밤 9시**로 두고, 회복 단계 알림은 하루 한 번 그날 것 중 최신 하나만 옵니다.
+
+---
+
+## 2. 아이폰에 설치하기 (iOS 16.4 이상)
+
+1. 아이폰 **Safari**로 앱 주소를 엽니다.
+2. 아래쪽 **공유** 버튼(네모에 위쪽 화살표) → **홈 화면에 추가**
+3. 이름을 `금연`으로 두고 **추가**. ("웹 앱으로 열기" 같은 선택지가 보이면 켠 채로 두세요.)
+4. 홈 화면의 초록 아이콘으로 엽니다. 이제 주소창 없이 앱처럼 열립니다.
+5. 처음 화면에서 **시작하기**, 또는 예전 기록이 있으면 **예전 기록 가져오기**에 백업 내용을 붙여 넣습니다.
+
+> 홈 화면 앱과 Safari는 저장 공간이 따로일 수 있어요. 기록은 꼭 **홈 화면 아이콘으로 연 앱**에서 시작하세요.
+
+### 알림 켜기
+
+1. 홈 화면 아이콘으로 연 앱에서 **설정** → **알림 켜기** → **허용**
+2. **테스트 알림 보내기** → 몇 초 안에 알림이 오면 완료
+3. 매일 체크인 시각, 회복 단계 알림, 흔들리는 시간 알림을 고릅니다.
+
+알림이 안 오면: 아이폰 **설정 → 알림 → 금연**에서 허용돼 있는지, 집중 모드가 막고 있지 않은지 확인하세요.
+
+### 오프라인 확인
+
+한 번 연 뒤에는 비행기 모드에서도 열립니다. 기록도 저장됩니다. 알림 설정 변경은 인터넷이 다시 연결되면 서버에 반영됩니다.
+
+---
+
+## 알아 둘 점
+
+- **기록은 아이폰 안에만** 있습니다. 앱(홈 화면 아이콘)을 지우면 기록도 지워지니 가끔 **설정 → 백업 → 내보내기**를 해 두세요.
+- 알림은 서버가 15분마다 확인하고, Vercel이 최대 15분까지 늦게 실행할 수 있어 **회복 단계 알림은 최대 30분쯤 늦을 수 있습니다.**
+- Hobby 플랜의 스케줄 실행 한도는 월 5,000회입니다. 15분마다면 한 달 약 3,000회라 여유가 있습니다.
+- 앱 파일을 고쳐 다시 배포할 때는 `public/sw.js`의 `VERSION`을 올리세요. 그래야 아이폰이 새 파일을 받습니다.
+- 다른 사람이 주소를 알아도 각자 기기에 따로 저장되고, 서버에는 최대 10대까지만 등록됩니다.
+
+## 근거
+
+회복 단계: [WHO](https://www.who.int/news-room/q-a-detail/health-benefits-of-smoking-cessation), [CDC](https://www.cdc.gov/tobacco/about/benefits-of-quitting.html), [NCI 금단 증상](https://www.cancer.gov/about-cancer/causes-prevention/risk/tobacco/withdrawal-fact-sheet), [NHS](https://www.nhs.uk/better-health/quit-smoking/why-quit-smoking/benefits-of-quitting-smoking/), [Kenford 1994](https://doi.org/10.1001/jama.271.8.589).
+웹 푸시 조건: [WebKit, Web Push for Web Apps on iOS and iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/limits).

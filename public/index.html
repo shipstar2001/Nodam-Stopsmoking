@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>금연 기록</title>
+<meta name="description" content="금연 시계, 첫 2주 진행 칸, 3분 SOS, 회복 단계, 보상과 서약금, 흡연 욕구 기록.">
+<meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="금연">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="page">
+  <header class="top"><h1>금연</h1><button class="btn small quiet" id="gear" data-act="settings" hidden>설정</button></header>
+
+  <div class="install" id="install" hidden>
+    <div><b>홈 화면에 추가하세요</b><span>앱처럼 열리고, 알림도 받을 수 있어요. 공유 버튼 → 홈 화면에 추가</span></div>
+    <button class="x" data-act="hideInstall" aria-label="닫기">×</button>
+  </div>
+
+  <p class="loading" id="loading">불러오는 중…</p>
+
+  <section class="setup" id="setup" hidden>
+    <h2>언제부터<br>끊을까요?</h2>
+    <form class="form card" id="setupForm">
+      <label class="f">시작<input type="datetime-local" id="s_quit" required></label>
+      <div class="two">
+        <label class="f">하루 흡연량<span class="unit"><input type="number" id="s_per" min="1" max="80" value="10" inputmode="numeric"><em>개비</em></span></label>
+        <label class="f">한 갑 가격<span class="unit"><input type="number" id="s_price" min="0" step="100" value="4500" inputmode="numeric"><em>원</em></span></label>
+      </div>
+      <button class="btn pri wide" type="submit" style="min-height:54px">시작하기</button>
+    </form>
+    <button class="btn quiet" data-act="openImport">예전 기록 가져오기</button>
+  </section>
+
+  <main id="app" hidden>
+    <!-- 홈 -->
+    <div class="view" data-view="home">
+      <div class="card"><div class="clock">
+        <p class="lbl" id="lbl">담배 없이</p>
+        <p class="big" id="big">0시간</p>
+        <p class="secs" id="secs"></p>
+      </div>
+      <div class="stats" id="stats"></div></div>
+      <div class="card">
+        <h2><span id="stripT">첫 2주</span><small id="stripS">한 모금도 금지</small></h2>
+        <div class="strip" id="strip"></div>
+      </div>
+      <button class="sos" data-act="sos">지금 피우고 싶어요</button>
+      <div class="tiles" id="tiles"></div>
+    </div>
+
+    <!-- 회복 -->
+    <div class="view" data-view="body" hidden>
+      <div class="card now-card" id="nowCard"></div>
+      <div class="seg" id="catSeg" role="tablist" aria-label="분류"></div>
+      <div class="card"><ol class="stages" id="stages"></ol></div>
+      <p class="cap center" id="lifeNote"></p>
+    </div>
+
+    <!-- 다짐 -->
+    <div class="view" data-view="plan" hidden>
+      <div class="card">
+        <h2>끊는 이유</h2>
+        <ol class="list" id="reasons"></ol>
+        <form class="addrow" id="reasonForm"><input id="reasonIn" placeholder="이유 적기" maxlength="60" aria-label="끊는 이유"><button class="btn" type="submit">추가</button></form>
+        <div class="chips" id="reasonSug"></div>
+      </div>
+      <div class="card">
+        <h2>보상<small id="rwSmall"></small></h2>
+        <div class="two">
+          <input id="rwName" maxlength="30" placeholder="살 것" aria-label="살 것">
+          <span class="unit"><input type="number" id="rwPrice" min="0" step="1000" inputmode="numeric" placeholder="가격" aria-label="가격"><em>원</em></span>
+        </div>
+        <div class="bar"><i id="rwBar" style="width:0%"></i></div>
+        <p class="cap" id="rwText"></p>
+      </div>
+      <div class="card">
+        <h2>서약금</h2>
+        <div class="two">
+          <span class="unit"><input type="number" id="plAmt" min="0" step="10000" inputmode="numeric" placeholder="금액" aria-label="맡길 금액"><em>원</em></span>
+          <input id="plWho" maxlength="20" placeholder="맡길 사람" aria-label="맡길 사람">
+        </div>
+        <label class="f" style="margin-top:10px">끝나는 날<input type="date" id="plUntil"></label>
+        <div id="plStatus"></div>
+      </div>
+      <details class="plans">
+        <summary>상황별 행동 정하기</summary>
+        <div id="plans"></div>
+      </details>
+    </div>
+
+    <!-- 기록 -->
+    <div class="view" data-view="log" hidden>
+      <div class="card">
+        <p class="headline" id="headline"></p>
+        <p class="cap" id="insight"></p>
+      </div>
+      <div class="card pat" id="pat">
+        <div><h3>상황</h3><div id="patT"></div></div>
+        <div><h3>시간</h3><div class="vb" id="patH"></div></div>
+      </div>
+      <div class="card" id="logCard"><ul class="log" id="log"></ul></div>
+      <details>
+        <summary>직접 기록하기</summary>
+        <form class="form" id="manualForm" style="margin-top:0">
+          <select id="m_trig" aria-label="상황"></select>
+          <div class="row2" style="margin-top:0"><button class="btn pri" type="submit" data-out="resisted">참았어요</button><button class="btn warn" type="submit" data-out="smoked">피웠어요</button></div>
+        </form>
+      </details>
+    </div>
+
+    <!-- 가이드 -->
+    <div class="view" data-view="guide" hidden>
+      <div class="card">
+        <h2>할 일<small>위에 있을수록 효과가 커요</small></h2>
+        <ul class="todo" id="todo"></ul>
+      </div>
+      <div class="card">
+        <h2>도움</h2>
+        <a class="call" href="tel:15449030"><span>금연상담전화<br><b>1544-9030</b></span><span class="btn pri small" style="display:grid;place-items:center">전화</span></a>
+        <p class="warn119"><b>119</b> · 가슴 통증이 몇 분 넘게 이어지거나 팔·턱으로 퍼질 때</p>
+      </div>
+      <details>
+        <summary>근거 보기</summary>
+        <div class="src">
+          <p><b>약 + 상담</b> 바레니클린 OR 2.33, 시티신 2.21 (<a href="https://doi.org/10.1002/14651858.CD015226.pub2" target="_blank" rel="noopener">Lindson 2023</a>). 상담 추가 RR 1.15 (<a href="https://doi.org/10.1002/14651858.CD009670.pub4" target="_blank" rel="noopener">Hartmann-Boyce 2019</a>).</p>
+          <p><b>한 번에 끊기</b> 6개월 금연율 22.0% 대 15.5% (<a href="https://doi.org/10.7326/M14-2805" target="_blank" rel="noopener">Lindson-Hawley 2016</a>).</p>
+          <p><b>첫 2주</b> 2주째에 피운 사람의 83~97%가 6개월 뒤 흡연 (<a href="https://doi.org/10.1001/jama.271.8.589" target="_blank" rel="noopener">Kenford 1994</a>).</p>
+          <p><b>보상</b> 금전 보상 RR 1.52 (<a href="https://doi.org/10.1002/14651858.CD004307.pub7" target="_blank" rel="noopener">Notley 2025</a>). 서약금 (<a href="https://doi.org/10.1056/NEJMoa1414293" target="_blank" rel="noopener">Halpern 2015</a>).</p>
+          <p><b>회복 단계</b> <a href="https://www.who.int/news-room/q-a-detail/health-benefits-of-smoking-cessation" target="_blank" rel="noopener">WHO</a>, <a href="https://www.cdc.gov/tobacco/about/benefits-of-quitting.html" target="_blank" rel="noopener">CDC</a>, <a href="https://www.cancer.gov/about-cancer/causes-prevention/risk/tobacco/withdrawal-fact-sheet" target="_blank" rel="noopener">NCI</a>, <a href="https://www.nhs.uk/better-health/quit-smoking/why-quit-smoking/benefits-of-quitting-smoking/" target="_blank" rel="noopener">NHS</a></p>
+          <p>논문은 초록 기준으로 확인했어요.</p>
+        </div>
+      </details>
+      <p class="foot">기록은 이 기기에만 저장돼요. 설정에서 백업할 수 있어요.</p>
+    </div>
+  </main>
+</div>
+
+<nav class="nav" id="nav" hidden aria-label="탭"><div>
+  <button data-act="tab" data-t="home" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>홈</button>
+  <button data-act="tab" data-t="body"><svg viewBox="0 0 24 24"><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z"/></svg>회복</button>
+  <button data-act="tab" data-t="plan"><svg viewBox="0 0 24 24"><path d="M6 20V4.5M6 5h11l-2 3.5 2 3.5H6"/></svg>다짐</button>
+  <button data-act="tab" data-t="log"><svg viewBox="0 0 24 24"><path d="M5 19.5h14M8 16v-5M12 16V7M16 16v-3"/></svg>기록</button>
+  <button data-act="tab" data-t="guide"><svg viewBox="0 0 24 24"><path d="M5 5.5h5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H5zM19 5.5h-5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2h5z"/></svg>가이드</button>
+</div></nav>
+
+<div class="ov" id="sos" hidden role="dialog" aria-modal="true" aria-labelledby="sosT"><div class="ov-in">
+  <div class="ov-top"><h2 id="sosT">3분만 버텨요</h2><button class="btn small quiet" data-act="close" data-ov="#sos">닫기</button></div>
+  <div class="breath"><div class="orb" id="orb"></div><div class="btxt"><p class="cd" id="cd">3:00</p><p class="cue" id="cue">들이쉬기</p></div></div>
+  <div class="why" id="sosWhy"></div>
+  <div class="chips" id="sosTrig" style="justify-content:center"></div>
+  <p class="plan-out" id="sosPlan"></p>
+  <div class="row2"><button class="btn pri" data-act="sosOk">참았어요</button><button class="btn warn" data-act="sosFail">피웠어요</button></div>
+</div></div>
+
+<div class="ov" id="slip" hidden role="dialog" aria-modal="true" aria-labelledby="slipT"><div class="ov-in">
+  <div class="ov-top"><h2 id="slipT">괜찮아요, 다시 0부터</h2><button class="btn small quiet" data-act="close" data-ov="#slip">닫기</button></div>
+  <p class="cap">남은 담배와 라이터는 지금 버려요.</p>
+  <div id="slipPledge"></div>
+  <div class="row2"><button class="btn pri" data-act="restart">다시 시작</button><button class="btn" data-act="close" data-ov="#slip">나중에</button></div>
+</div></div>
+
+<div class="ov" id="stageSheet" hidden role="dialog" aria-modal="true" aria-labelledby="stT"><div class="ov-in">
+  <div class="ov-top"><span class="tag" id="stCat"></span><button class="btn small quiet" data-act="close" data-ov="#stageSheet">닫기</button></div>
+  <p class="st-when" id="stWhen"></p>
+  <h2 class="st-title" id="stT"></h2>
+  <div class="st-status" id="stStatus"></div>
+  <p class="st-text" id="stText"></p>
+  <p class="st-tip" id="stTip" hidden></p>
+  <p class="st-src" id="stSrc"></p>
+</div></div>
+
+<div class="ov" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setT"><div class="ov-in">
+  <div class="ov-top"><h2 id="setT">설정</h2><button class="btn small quiet" data-act="close" data-ov="#settings">닫기</button></div>
+  <form class="form" id="settingsForm">
+    <label class="f">시작<input type="datetime-local" id="e_quit" required></label>
+    <div class="two">
+      <label class="f">하루 흡연량<span class="unit"><input type="number" id="e_per" min="1" max="80" inputmode="numeric"><em>개비</em></span></label>
+      <label class="f">한 갑 가격<span class="unit"><input type="number" id="e_price" min="0" step="100" inputmode="numeric"><em>원</em></span></label>
+    </div>
+    <button class="btn pri" type="submit">저장</button>
+  </form>
+
+  <h3 class="set-h">알림</h3>
+  <div class="set-box" id="notifyBox">
+    <p class="cap" id="nStatus" style="margin:0"></p>
+    <button class="btn pri wide" id="nToggle" data-act="notifyToggle">알림 켜기</button>
+    <div id="nPrefs" hidden>
+      <label class="row-sw"><span>회복 단계·기념일</span><input type="checkbox" class="sw" id="n_ms"></label>
+      <label class="row-sw"><span>매일 체크인</span><select id="n_daily" class="mini"><option value="-1">끔</option><option value="8">오전 8시</option><option value="12">낮 12시</option><option value="18">저녁 6시</option><option value="21">밤 9시</option><option value="22">밤 10시</option></select></label>
+      <label class="row-sw"><span>흔들리는 시간 미리 알림<small id="n_riskInfo"></small></span><input type="checkbox" class="sw" id="n_risk"></label>
+      <button class="btn wide" data-act="notifyTest">테스트 알림 보내기</button>
+    </div>
+  </div>
+
+  <h3 class="set-h">백업</h3>
+  <div class="row2" style="margin-top:0"><button class="btn" data-act="exportData">내보내기</button><button class="btn" data-act="openImport">가져오기</button></div>
+
+  <h3 class="set-h">처음부터</h3>
+  <div class="row2" style="margin-top:0"><button class="btn" data-act="restart">지금부터 다시</button><button class="btn warn" data-act="wipe" id="wipeBtn">모두 지우기</button></div>
+  <p class="cap center" id="ver"></p>
+</div></div>
+
+<div class="ov" id="importSheet" hidden role="dialog" aria-modal="true" aria-labelledby="imT"><div class="ov-in">
+  <div class="ov-top"><h2 id="imT">기록 가져오기</h2><button class="btn small quiet" data-act="close" data-ov="#importSheet">닫기</button></div>
+  <p class="cap">백업 파일을 고르거나, 백업 내용을 그대로 붙여 넣으세요. 지금 기록은 덮어써져요.</p>
+  <label class="btn wide filebtn">파일 고르기<input type="file" id="imFile" accept="application/json,.json,.txt" hidden></label>
+  <textarea id="imText" rows="6" placeholder='{"app":"quit-plan", ...}' aria-label="백업 내용"></textarea>
+  <button class="btn pri wide" data-act="doImport">가져오기</button>
+</div></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

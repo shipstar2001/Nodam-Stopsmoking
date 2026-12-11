@@ -1,0 +1,16 @@
+{
+  "name": "quit-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "아이폰 홈 화면에 설치해 쓰는 금연 기록 앱 (PWA + Vercel 웹 푸시)",
+  "scripts": {
+    "vapid": "web-push generate-vapid-keys",
+    "test": "node scripts/test-notify.mjs",
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "web-push": "^3.6.7"
+  }
+}
