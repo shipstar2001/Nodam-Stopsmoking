@@ -196,3 +196,51 @@ input.sw:checked::after{transform:translateX(20px);width:26px;height:26px;border
 .toast{position:fixed;left:50%;bottom:calc(94px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;z-index:30;max-width:calc(100% - 32px)}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.orb{transition:none!important;transform:scale(1)!important}}
+/* 홈: 오늘의 다짐 */
+.vow{padding:18px 20px;display:grid;gap:6px;background:var(--gs)}
+.vow .lbl{color:var(--g);font-size:13px}
+.vow q{font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.45;quotes:none}
+.vow small{font-size:14px;color:var(--mut)}
+/* 홈: 링 */
+.rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.ring svg{width:100%;max-width:96px;display:block;margin:0 auto}
+.ring .trk,.ce-ring .trk{fill:none;stroke:var(--soft);stroke-width:10}
+.ring .val,.ce-ring .val{fill:none;stroke:var(--g);stroke-width:10;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.ring text{font-size:20px;font-weight:800;fill:var(--ink);font-variant-numeric:tabular-nums}
+.ring b{display:block;font-size:14px;font-weight:700;margin-top:6px}
+.ring span{display:block;font-size:12px;color:var(--mut)}
+/* 홈: 아낀 돈 */
+.money-big{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+.money-sub{font-size:14px;color:var(--mut);margin-top:6px}
+.eq{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.eq span{font-size:13px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--soft)}
+.chart{display:block;width:100%;height:auto;margin-top:14px;overflow:visible}
+.chart text{font-size:11px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.chart .area{fill:var(--gs)}
+.chart .line{fill:none;stroke:var(--g);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.chart .proj{fill:none;stroke:var(--g);stroke-width:2;stroke-dasharray:4 5;opacity:.6}
+.chart .goal{stroke:var(--c);stroke-width:1.5;stroke-dasharray:3 4}
+.chart .goal-t{fill:var(--c);font-weight:700}
+.chart .now-dot{fill:var(--g);stroke:var(--card);stroke-width:3}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.chart .bar-ok{fill:var(--g)}.chart .bar-bad{fill:var(--c)}.chart .bar-0{fill:var(--soft)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.trend{font-size:15px;font-weight:600;margin-top:2px}
+.trend.up{color:var(--g)}
+.foot-note{font-size:12px;color:var(--mut);margin-top:10px}
+/* 다짐 */
+.note-in{font-family:inherit;font-size:16px;min-height:90px;-webkit-user-select:text;user-select:text}
+.done-list{margin-top:12px}
+.done-list li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;color:var(--mut)}
+.done-list li+li{border-top:1px solid var(--line)}
+.done-list b{color:var(--ink);font-weight:600}
+.sum-sub{font-size:13px;font-weight:500;color:var(--mut);margin-left:auto;margin-right:12px}
+.reward-done{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--gs)}
+.reward-done b{color:var(--g)}
+.sos-note{font-size:15px;color:var(--g);font-weight:700;text-align:center;margin:-4px 0 12px}
+/* 축하 */
+.ce-ring{width:120px;margin:14px auto 6px}
+.ce-ring path{fill:none;stroke:var(--g);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.ce-t{display:block;font-size:24px;font-weight:800;margin:8px 0 0}
+.list li>span.num{flex:none;width:26px}

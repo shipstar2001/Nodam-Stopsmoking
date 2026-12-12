@@ -97,3 +97,24 @@ export function milestones() {
   }
   return [...map.values()].sort((a, b) => a.at - b.at);
 }
+
+// 아낀 돈 계산과 환산(화면과 서버가 같이 씀). 환산 가격은 대략적인 기준값이에요.
+export const EQUIV = [
+  { name: '커피', unit: '잔', price: 4500 },
+  { name: '영화', unit: '편', price: 15000 },
+  { name: '치킨', unit: '마리', price: 23000 }
+];
+export const EQUIV_NOTE = '커피 4,500원 · 영화 15,000원 · 치킨 23,000원 기준';
+export const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+export function savedAt(elapsed, perDay, price, perPack) {
+  const n = Math.max(0, Math.floor(Math.max(0, elapsed) / DAY * (Number(perDay) || 0)));
+  return { n, money: n * (Number(price) || 0) / (Number(perPack) || 20) };
+}
+// 가장 비싼 것부터 1개 이상 살 수 있는 것 하나: "치킨 3마리"
+export function equivText(money) {
+  for (let i = EQUIV.length - 1; i >= 0; i--) {
+    const e = EQUIV[i], k = Math.floor(money / e.price);
+    if (k >= 1) return e.name + ' ' + k + e.unit;
+  }
+  return '';
+}

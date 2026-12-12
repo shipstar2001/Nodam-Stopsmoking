@@ -1,26 +1,28 @@
-import { STAGES, CATS, SOURCES, LIFE_NOTE, stageState, MIN, HOUR, DAY, YEAR } from './stages.js';
+import { STAGES, CATS, SOURCES, LIFE_NOTE, stageState, MIN, HOUR, DAY, YEAR, EQUIV, EQUIV_NOTE, won } from './stages.js';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
-const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
 const num = n => Math.floor(n).toLocaleString('ko-KR');
 const toLocalInput = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const toDateInput = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const fromDateInput = s => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 23, 59).getTime(); };
 const fmtShort = ms => { const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const fmtDate = ms => { const d = new Date(ms); return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+const fmtMD = ms => { const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate(); };
+const dayKey = ms => toDateInput(ms);
+const seedOf = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
 
 const TRIG = [['meal', '식사 후'], ['coffee', '커피'], ['alcohol', '술자리'], ['stress', '스트레스'], ['morning', '아침'], ['bored', '심심함'], ['people', '흡연자 옆'], ['other', '기타']];
 const TN = Object.fromEntries(TRIG);
 const DEF_PLANS = { meal: '바로 일어나서 양치', coffee: '실내에서 마시기', alcohol: '흡연자 따라 나가지 않기', stress: '3분 숨쉬기', morning: '물 한 컵, 바로 씻기', bored: '10분 걷기', people: '"끊었어요" 말하고 자리 옮기기' };
 const SUG = ['숨차지 않게 뛰기', '한 달 십만 원 아끼기', '담배 냄새 없애기', '소중한 사람과 오래 건강하게'];
 const TODO = [['clinic', '금연클리닉·병원 예약 (약 + 상담)'], ['quitday', '한 번에 0개비로 끊기'], ['toss', '담배·라이터 버리기'], ['pledge', '서약금 맡기기'], ['tell', '주변에 알리기'], ['doctor', '불편한 곳 진료 받기']];
-const LK = 'quit-plan-v1', TK = 'quit-plan-tab', PK = 'quit-push', IK = 'quit-install-hidden';
+const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden';
 
-const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], reward: { name: '', price: 0 }, pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, seen: 0, notify: { on: false, milestones: true, dailyHour: 21, risk: true } });
+const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, seen: 0, notify: { on: false, milestones: true, dailyHour: 21, risk: true, reward: true, nudge: true, vows: true } });
 const norm = d => {
   const b = blank(), o = Object.assign(b, d || {});
   o.reward = Object.assign(blank().reward, o.reward || {});
@@ -28,6 +30,8 @@ const norm = d => {
   o.plans = Object.assign({ ...DEF_PLANS }, o.plans || {});
   o.notify = Object.assign(blank().notify, o.notify || {});
   o.todo = o.todo || {};
+  o.note = typeof o.note === 'string' ? o.note.slice(0, 120) : '';
+  o.rewardsDone = Array.isArray(o.rewardsDone) ? o.rewardsDone.slice(-50) : [];
   o.reasons = Array.isArray(o.reasons) ? o.reasons.map(String).slice(0, 10) : [];
   return o;
 };
@@ -59,9 +63,31 @@ function save(now) { clearTimeout(saveT); if (now) doSave(); else saveT = setTim
 window.addEventListener('pagehide', doSave);
 function addCraving(o) {
   const rec = { id: 'l' + Date.now(), at: Date.now(), trigger: o.trigger || 'other', level: 3, outcome: o.outcome };
-  C.unshift(rec); C = C.slice(0, 2000); save(true); renderLog(); renderStats(); syncPushSoon();
+  C.unshift(rec); C = C.slice(0, 2000); save(true); renderLog(); renderStats(); renderRings(); renderCrav(); syncPushSoon();
 }
-function delCraving(id) { C = C.filter(x => x.id !== id); save(true); renderLog(); renderStats(); syncPushSoon(); }
+function delCraving(id) { C = C.filter(x => x.id !== id); save(true); renderLog(); renderStats(); renderRings(); renderCrav(); syncPushSoon(); }
+
+/* ---------- 보상 ---------- */
+const rewardId = () => S.reward.name + '|' + S.reward.price + '|' + (S.reward.base || 0);
+const rewardGot = () => Math.max(0, saved() - (S.reward.base || 0));
+const rewardReached = () => S.reward.price > 0 && rewardGot() >= S.reward.price;
+function checkReward() {
+  if (!S || !rewardReached() || S.reward.celebrated === rewardId()) return;
+  S.reward.celebrated = rewardId(); save(true);
+  $('#ceT').textContent = (S.reward.name || '보상') + ' 살 시간이에요';
+  $('#ceText').textContent = '담배 대신 모은 ' + won(S.reward.price) + '이에요. 사고 나서 \'샀어요\'를 누르면 다음 보상이 시작돼요.';
+  openOv('#celebrate');
+}
+function rewardBought() {
+  if (!(S.reward.price > 0)) return;
+  S.rewardsDone.push({ name: S.reward.name || '보상', price: S.reward.price, at: Date.now() });
+  S.reward = { name: '', price: 0, base: saved(), celebrated: '' };
+  save(true);
+  if (!$('#celebrate').hidden) closeOv('#celebrate');
+  renderAll(); setTab('plan'); toast('축하해요! 다음 보상을 정해 보세요');
+  setTimeout(() => $('#rwName').focus(), 300);
+  syncPush();
+}
 
 /* ---------- 홈 ---------- */
 function renderClock() {
@@ -75,6 +101,19 @@ function renderStats() {
   const ok = C.filter(x => x.outcome === 'resisted').length;
   $('#stats').innerHTML = [[num(unsmoked()), '개비 안 피움'], [won(saved()), '아낌'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
 }
+function vowPool() { return [...S.reasons, ...(S.note ? [S.note] : [])]; }
+function renderVow() {
+  const pool = vowPool(), card = $('#vowCard');
+  card.hidden = false;
+  if (!pool.length) {
+    card.innerHTML = '<p class="lbl">오늘의 다짐</p><q>끊는 이유를 적어 두면 여기서 매일 보여 드려요</q><button class="btn small" data-act="tab" data-t="plan" style="justify-self:start;margin-top:6px">이유 적으러 가기</button>';
+    return;
+  }
+  const v = pool[Math.abs(seedOf(dayKey(Date.now()))) % pool.length];
+  const st = pledgeState();
+  const sub = st === 'active' ? '서약금 ' + won(S.pledge.amount) + ' 지키는 중 · ' + left(S.pledge.until - Date.now()) + ' 남음' : '오늘도 이걸 위해 0개비';
+  card.innerHTML = '<p class="lbl">오늘의 다짐</p><q>' + esc(v) + '</q><small>' + esc(sub) + '</small>';
+}
 function renderStrip() {
   const e = el(), days = Math.max(0, e) / DAY, goals = [14, 30, 90, 180, 365], goal = goals.find(g => days < g) || 365;
   const cols = { 14: 7, 30: 10, 90: 15, 180: 20, 365: 25 }[goal], st = $('#strip');
@@ -84,15 +123,92 @@ function renderStrip() {
   $('#stripT').textContent = goal === 14 ? '첫 2주' : goal + '일 목표';
   $('#stripS').textContent = goal === 14 ? '한 모금도 금지' : Math.ceil(goal - days) + '일 남음';
 }
+function ring(pct, center, label, sub) {
+  const r = 40, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, pct)) * c;
+  return '<div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="' + esc(label + ' ' + center) + '"><circle cx="50" cy="50" r="' + r + '" class="trk"/><circle cx="50" cy="50" r="' + r + '" class="val" style="stroke-dasharray:' + v.toFixed(1) + ' ' + c.toFixed(1) + '"/><text x="50" y="57" text-anchor="middle">' + esc(center) + '</text></svg><b>' + esc(label) + '</b><span>' + esc(sub) + '</span></div>';
+}
+function renderRings() {
+  if (!S) return;
+  const e = Math.max(0, el()), d = e / DAY, goal = [14, 30, 90, 180, 365].find(g => d < g) || 365;
+  const done = STAGES.filter(s => stageState(s, e) === 'done').length;
+  const n = C.length, ok = C.filter(x => x.outcome === 'resisted').length;
+  $('#rings').innerHTML =
+    ring(d / goal, Math.floor(d) + '일', goal === 14 ? '첫 2주' : goal + '일 목표', Math.floor(d / goal * 100) + '%') +
+    ring(done / STAGES.length, done + '', '회복 단계', STAGES.length + '단계 중') +
+    ring(n ? ok / n : 0, n ? Math.round(ok / n * 100) + '%' : '–', '참은 비율', n ? ok + '/' + n + '번' : '기록 없음');
+}
+function renderMoney() {
+  if (!S) return;
+  const d = Math.max(0, el()) / DAY, ds = daily(), s = saved(), R = S.reward;
+  const goal = R.price > 0 ? (R.base || 0) + R.price : 0;
+  const goalDay = goal && ds > 0 ? goal / ds : 0;
+  let H = Math.max(7, Math.ceil(d * 1.4));
+  if (goalDay && goalDay > d && goalDay < 180) H = Math.max(7, Math.ceil(d * 1.1), Math.ceil(goalDay * 1.12));
+  const W = 320, Ht = 150, l = 6, r = 6, t = 22, b = 22, iw = W - l - r, ih = Ht - t - b;
+  const ymax = Math.max(goal * 1.15, ds * H, 1);
+  const X = dd => l + dd / H * iw, Y = m => t + (1 - m / ymax) * ih;
+  const nowX = X(d), nowY = Y(s);
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="아낀 돈 그래프">';
+  svg += '<line class="axis" x1="' + l + '" y1="' + (t + ih) + '" x2="' + (W - r) + '" y2="' + (t + ih) + '"/>';
+  svg += '<path class="area" d="M' + X(0) + ' ' + Y(0) + ' L' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + ' L' + nowX.toFixed(1) + ' ' + (t + ih) + ' Z"/>';
+  svg += '<path class="proj" d="M' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + ' L' + X(H).toFixed(1) + ' ' + Y(ds * H).toFixed(1) + '"/>';
+  svg += '<path class="line" d="M' + X(0) + ' ' + Y(0) + ' L' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + '"/>';
+  if (goal) {
+    const gy = Y(goal).toFixed(1);
+    svg += '<line class="goal" x1="' + l + '" y1="' + gy + '" x2="' + (W - r) + '" y2="' + gy + '"/>';
+    svg += '<text class="goal-t" x="' + l + '" y="' + (gy - 6) + '">' + esc((R.name || '보상') + ' ' + won(goal - (R.base || 0))) + '</text>';
+  }
+  svg += '<circle class="now-dot" cx="' + nowX.toFixed(1) + '" cy="' + nowY.toFixed(1) + '" r="6"/>';
+  svg += '<text x="' + l + '" y="' + (Ht - 4) + '">시작</text>';
+  if (nowX > 60 && nowX < W - 60) svg += '<text x="' + nowX.toFixed(1) + '" y="' + (Ht - 4) + '" text-anchor="middle">오늘</text>';
+  svg += '<text x="' + (W - r) + '" y="' + (Ht - 4) + '" text-anchor="end">' + H + '일째</text></svg>';
+  const eq = EQUIV.map(q => ({ ...q, k: Math.floor(s / q.price) })).filter(q => q.k >= 1);
+  const eqHtml = eq.length ? eq.map(q => '<span>' + esc(q.name + ' ' + q.k + q.unit) + '</span>').join('') : '<span>커피 한 잔까지 ' + esc(won(EQUIV[0].price - s)) + '</span>';
+  let goalLine = '';
+  if (R.price > 0) {
+    const got = rewardGot(), pct = Math.min(100, Math.floor(got / R.price * 100));
+    goalLine = rewardReached()
+      ? '<div class="reward-done"><span><b>' + esc(R.name || '보상') + '</b> 살 돈이 모였어요</span><button class="btn small pri" data-act="rewardBought">샀어요</button></div>'
+      : '<p class="cap">' + esc((R.name || '보상') + '까지 ' + pct + '% · 이대로면 약 ' + Math.ceil((R.price - got) / Math.max(1, ds)) + '일 뒤') + '</p>';
+  } else goalLine = '<p class="cap">보상 목표를 정하면 그래프에 목표선이 생겨요. <a href="#" data-act="tab" data-t="plan">정하기</a></p>';
+  $('#moneyCard').innerHTML = '<h2>아낀 돈<small>하루 ' + esc(won(ds)) + '씩</small></h2><p class="money-big">' + esc(won(s)) + '</p><p class="money-sub">이대로면 1년에 ' + esc(won(ds * 365)) + '</p><div class="eq">' + eqHtml + '</div>' + svg + goalLine + '<p class="foot-note">' + esc(EQUIV_NOTE) + '</p>';
+}
+function renderCrav() {
+  if (!S) return;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const t0 = today.getTime() - 13 * DAY;
+  const ok = Array(14).fill(0), bad = Array(14).fill(0);
+  for (const x of C) { if (x.at < t0) continue; const i = Math.min(13, Math.floor((x.at - t0) / DAY)); if (x.outcome === 'smoked') bad[i]++; else ok[i]++; }
+  const tot = ok.map((v, i) => v + bad[i]), mx = Math.max(...tot, 1);
+  const W = 320, Ht = 120, l = 4, r = 4, t = 8, b = 20, iw = W - l - r, ih = Ht - t - b, slot = iw / 14, bw = slot * 0.62;
+  let svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="최근 14일 흡연 욕구">';
+  for (let i = 0; i < 14; i++) {
+    const x = l + i * slot + (slot - bw) / 2;
+    if (!tot[i]) { svg += '<rect class="bar-0" x="' + x.toFixed(1) + '" y="' + (t + ih - 3) + '" width="' + bw.toFixed(1) + '" height="3" rx="1.5"/>'; continue; }
+    const hb = bad[i] / mx * ih, ho = ok[i] / mx * ih;
+    if (ok[i]) svg += '<rect class="bar-ok" x="' + x.toFixed(1) + '" y="' + (t + ih - ho).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + ho.toFixed(1) + '" rx="3"/>';
+    if (bad[i]) svg += '<rect class="bar-bad" x="' + x.toFixed(1) + '" y="' + (t + ih - ho - hb).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hb.toFixed(1) + '" rx="3"/>';
+  }
+  svg += '<text x="' + l + '" y="' + (Ht - 4) + '">' + fmtMD(t0) + '</text><text x="' + (W / 2) + '" y="' + (Ht - 4) + '" text-anchor="middle">' + fmtMD(t0 + 7 * DAY) + '</text><text x="' + (W - r) + '" y="' + (Ht - 4) + '" text-anchor="end">오늘</text></svg>';
+  const last7 = tot.slice(7).reduce((a, v) => a + v, 0), prev7 = tot.slice(0, 7).reduce((a, v) => a + v, 0), ok7 = ok.slice(7).reduce((a, v) => a + v, 0);
+  let trend, cls = '';
+  if (!C.length) trend = '피우고 싶을 때 빨간 버튼을 누르면 여기 쌓여요';
+  else if (prev7 > 0 && last7 < prev7) { trend = '지난주보다 욕구가 ' + (prev7 - last7) + '번 줄었어요'; cls = 'up'; }
+  else if (prev7 > 0 && last7 > prev7) trend = '지난주보다 ' + (last7 - prev7) + '번 늘었어요. 상황별 행동을 다시 봐요';
+  else if (last7) { trend = '이번 주 ' + ok7 + '번 참았어요'; cls = ok7 ? 'up' : ''; }
+  else trend = '이번 주는 욕구 기록이 없어요';
+  $('#cravCard').innerHTML = '<h2>흡연 욕구<small>최근 14일</small></h2><p class="trend ' + cls + '">' + esc(trend) + '</p>' + svg + '<div class="legend"><span><i style="background:var(--g)"></i>참음</span><span><i style="background:var(--c)"></i>피움</span></div>';
+}
 const nextStage = e => STAGES.find(s => s.at > e);
 function renderTiles() {
-  const t = [], R = S.reward, P = S.pledge, st = pledgeState(), e = el();
-  if (R.price > 0) { const pct = Math.min(100, saved() / R.price * 100); t.push('<button class="tile" data-act="tab" data-t="plan"><span class="grow"><b>' + esc(R.name || '보상') + '</b><span class="bar" style="display:block"><i style="width:' + pct + '%"></i></span></span><span>' + Math.floor(pct) + '%</span></button>'); }
-  else t.push('<button class="tile" data-act="tab" data-t="plan"><b>보상 목표 정하기</b><span>›</span></button>');
+  const t = [], P = S.pledge, st = pledgeState(), e = el();
+  if (!(S.reward.price > 0)) t.push('<button class="tile" data-act="tab" data-t="plan"><b>보상 목표 정하기</b><span>›</span></button>');
   if (st === 'active') t.push('<button class="tile" data-act="tab" data-t="plan"><b>서약 중 · ' + esc(won(P.amount)) + '</b><span>' + esc(left(P.until - Date.now())) + ' 남음</span></button>');
+  else if (st === 'none') t.push('<button class="tile" data-act="tab" data-t="plan"><b>서약금 걸기</b><span>가장 강한 장치</span></button>');
   const nx = nextStage(e);
   if (nx) t.push('<button class="tile" data-act="tab" data-t="body"><b>다음 회복: ' + esc(nx.title) + '</b><span>' + esc(left(nx.at - e)) + '</span></button>');
   $('#tiles').innerHTML = t.join('');
+  $('#tiles').hidden = !t.length;
 }
 
 /* ---------- 회복 ---------- */
@@ -105,7 +221,7 @@ function stageProgress(s, e) {
 function stageStatusText(s, e) {
   const st = stageState(s, e);
   if (st === 'done') return '달성';
-  if (st === 'now') return '진행 중 · ' + left(s.end - e) + ' 남음';
+  if (st === 'now') return '진행 중';
   return left(s.at - e) + ' 남음';
 }
 function renderBody() {
@@ -114,10 +230,7 @@ function renderBody() {
   const done = STAGES.filter(s => stageState(s, e) === 'done').length;
   const nx = nextStage(e), cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop();
   let h = '<p class="lbl">' + (e < 0 ? '시작 전' : '지금 몸은') + '</p><p class="nt">' + esc(cur ? cur.title : '금연을 시작하면 바로 회복이 시작돼요') + '</p>';
-  if (nx) {
-    const p = stageProgress(nx, e);
-    h += '<div class="nx"><span>다음 · <b>' + esc(nx.label) + '</b> ' + esc(nx.title) + '</span><span>' + esc(left(nx.at - e)) + '</span></div><div class="bar"><i style="width:' + Math.round(Math.max(0, p) * 100) + '%"></i></div>';
-  }
+  if (nx) h += '<div class="nx"><span>다음 · <b>' + esc(nx.label) + '</b> ' + esc(nx.title) + '</span><span>' + esc(left(nx.at - e)) + '</span></div><div class="bar"><i style="width:' + Math.round(Math.max(0, stageProgress(nx, e)) * 100) + '%"></i></div>';
   h += '<p class="done-n">' + STAGES.length + '단계 중 ' + done + '단계 달성</p>';
   $('#nowCard').innerHTML = h;
   $('#catSeg').innerHTML = SEG.map(c => '<button role="tab" data-act="cat" data-c="' + c[0] + '" aria-selected="' + (cat === c[0]) + '">' + c[1] + '</button>').join('');
@@ -125,7 +238,7 @@ function renderBody() {
   $('#stages').innerHTML = list.map(s => {
     const st = stageState(s, e);
     const bar = st === 'now' ? '<div class="bar"><i style="width:' + Math.round(stageProgress(s, e) * 100) + '%"></i></div>' : '';
-    return '<li class="' + st + '" data-act="stage" data-id="' + s.id + '" role="button" tabindex="0"><span class="dot"></span><span><span class="when">' + esc(s.label) + '</span><p class="tt">' + esc(s.title) + '</p>' + bar + '</span><span class="st">' + esc(stageStatusText(s, e).replace(/^진행 중 · /, '진행 중')) + '</span></li>';
+    return '<li class="' + st + '" data-act="stage" data-id="' + s.id + '" role="button" tabindex="0"><span class="dot"></span><span><span class="when">' + esc(s.label) + '</span><p class="tt">' + esc(s.title) + '</p>' + bar + '</span><span class="st">' + esc(stageStatusText(s, e)) + '</span></li>';
   }).join('');
   $('#lifeNote').innerHTML = esc(LIFE_NOTE.text) + ' (' + LIFE_NOTE.src.map(k => '<a href="' + SOURCES[k].url + '" target="_blank" rel="noopener">' + SOURCES[k].name + '</a>').join(', ') + ')';
 }
@@ -143,7 +256,6 @@ function openStage(id) {
   $('#stSrc').innerHTML = '출처 · ' + s.src.map(k => '<a href="' + SOURCES[k].url + '" target="_blank" rel="noopener">' + esc(SOURCES[k].name) + '</a>').join(', ');
   openOv('#stageSheet');
 }
-// 앱을 열었을 때 새로 달성한 단계 알려 주기
 function checkSeen() {
   const e = el(); if (e < 0) return;
   const reached = STAGES.filter(s => s.at <= e);
@@ -155,18 +267,22 @@ function checkSeen() {
 
 /* ---------- 다짐 ---------- */
 function renderReasons() {
-  $('#reasons').innerHTML = S.reasons.length ? S.reasons.map((r, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(r) + '</span><button class="x" data-act="delReason" data-i="' + i + '" aria-label="삭제">×</button></li>').join('') : '<li class="empty">하나 이상 적어 두세요. 피우고 싶을 때 보여 드려요.</li>';
+  $('#reasons').innerHTML = S.reasons.length ? S.reasons.map((r, i) => '<li><span class="num">' + (i + 1) + '</span><span>' + esc(r) + '</span><button class="x" data-act="delReason" data-i="' + i + '" aria-label="삭제">×</button></li>').join('') : '<li class="empty">하나 이상 적어 두세요. 홈과 SOS, 알림에서 보여 드려요.</li>';
   $('#reasonSug').innerHTML = SUG.filter(s => !S.reasons.includes(s)).slice(0, 4).map(s => '<button class="chip" data-act="sugReason" data-v="' + esc(s) + '">+ ' + esc(s) + '</button>').join('');
 }
+function renderNote() { if (!busy('#noteIn')) $('#noteIn').value = S.note || ''; }
 function renderReward() {
   if (!busy('#rwName,#rwPrice')) { $('#rwName').value = S.reward.name || ''; $('#rwPrice').value = S.reward.price || ''; }
   renderRewardProg();
+  const done = S.rewardsDone || [];
+  $('#rwDone').innerHTML = done.length ? '<li><b>받은 보상 ' + done.length + '개</b><span>' + esc(won(done.reduce((a, x) => a + (x.price || 0), 0))) + '</span></li>' + done.slice().reverse().map(x => '<li><span>' + esc(x.name) + '</span><span>' + esc(won(x.price) + ' · ' + fmtMD(x.at)) + '</span></li>').join('') : '';
 }
 function renderRewardProg() {
-  const p = S.reward.price || 0, s = saved();
-  $('#rwBar').style.width = (p ? Math.min(100, s / p * 100) : 0) + '%';
+  const p = S.reward.price || 0, g = rewardGot();
+  $('#rwBar').style.width = (p ? Math.min(100, g / p * 100) : 0) + '%';
   $('#rwSmall').textContent = '하루 ' + won(daily()) + '씩';
-  $('#rwText').textContent = !p ? '아낀 담뱃값으로 살 것을 정하세요.' : s >= p ? '달성! 이제 사세요.' : won(s) + ' / ' + won(p) + ' · 약 ' + Math.ceil((p - s) / Math.max(1, daily())) + '일 뒤';
+  $('#rwText').textContent = !p ? '아낀 담뱃값으로 살 것을 정하세요. 모이면 알려 드려요.' : g >= p ? '다 모였어요!' : won(g) + ' / ' + won(p) + ' · 약 ' + Math.ceil((p - g) / Math.max(1, daily())) + '일 뒤';
+  $('#rwAct').innerHTML = rewardReached() ? '<div class="reward-done"><span>사고 나서 누르면 다음 보상이 시작돼요</span><button class="btn small pri" data-act="rewardBought">샀어요</button></div>' : '';
 }
 function pledgeState() { const P = S.pledge; if (!(P.amount > 0 && P.holder)) return 'none'; if (P.broken) return 'broken'; if (Date.now() > P.until) return 'done'; return 'active'; }
 function renderPledge() {
@@ -188,6 +304,11 @@ function riskHour() {
   const bh = [0, 0, 0, 0, 0, 0]; C.forEach(x => bh[Math.floor(new Date(x.at).getHours() / 4)]++);
   return bh.indexOf(Math.max(...bh)) * 4;
 }
+function topTrigger() {
+  const bt = {}; C.forEach(x => { if (x.trigger !== 'other') bt[x.trigger] = (bt[x.trigger] || 0) + 1; });
+  const r = Object.entries(bt).sort((a, b) => b[1] - a[1])[0];
+  return r ? r[0] : null;
+}
 function renderLog() {
   if (!S) return;
   const n = C.length, ok = C.filter(x => x.outcome === 'resisted').length;
@@ -200,8 +321,8 @@ function renderLog() {
   const L = ['0시', '4시', '8시', '12시', '16시', '20시'], bh = [0, 0, 0, 0, 0, 0]; C.forEach(x => bh[Math.floor(new Date(x.at).getHours() / 4)]++);
   const mh = Math.max(...bh, 1);
   $('#patH').innerHTML = bh.map((v, i) => '<div><span class="cb"><i style="height:' + (v / mh * 100) + '%"></i></span><span>' + L[i] + '</span></div>').join('');
-  const pi = bh.indexOf(Math.max(...bh));
-  $('#insight').textContent = '가장 흔들리는 때: ' + (TN[rows[0][0]] || '기타') + ', ' + L[pi] + '~' + (pi * 4 + 4) + '시';
+  const pi = bh.indexOf(Math.max(...bh)), tt = rows[0][0];
+  $('#insight').textContent = '가장 흔들리는 때: ' + (TN[tt] || '기타') + ', ' + L[pi] + '~' + (pi * 4 + 4) + '시' + (S.plans[tt] ? ' → ' + S.plans[tt] : '');
   $('#log').innerHTML = C.slice(0, 15).map(x => '<li><span class="w">' + esc(fmtShort(x.at)) + '</span><span class="t">' + esc(TN[x.trigger] || '기타') + '</span><span class="badge ' + (x.outcome === 'smoked' ? 'bad' : 'ok') + '">' + (x.outcome === 'smoked' ? '피움' : '참음') + '</span><button class="x" data-act="delc" data-id="' + esc(x.id) + '" aria-label="삭제">×</button></li>').join('');
 }
 
@@ -215,12 +336,13 @@ function setTab(t) {
   if (t === 'body') renderBody();
   window.scrollTo(0, 0);
 }
-function renderAll() { renderClock(); renderStats(); renderStrip(); renderTiles(); renderBody(); renderReasons(); renderReward(); renderPledge(); renderPlans(); renderLog(); renderTodo(); }
+function renderHome() { renderClock(); renderStats(); renderVow(); renderStrip(); renderRings(); renderMoney(); renderCrav(); renderTiles(); }
+function renderAll() { renderHome(); renderBody(); renderReasons(); renderNote(); renderReward(); renderPledge(); renderPlans(); renderLog(); renderTodo(); }
 function show() {
   $('#loading').hidden = true;
   const has = !!(S && S.quitAt);
   $('#setup').hidden = has; $('#app').hidden = !has; $('#nav').hidden = !has; $('#gear').hidden = !has;
-  if (has) { renderAll(); setTab(['home', 'body', 'plan', 'log', 'guide'].includes(tab) ? tab : 'home'); checkSeen(); }
+  if (has) { renderAll(); setTab(['home', 'body', 'plan', 'log', 'guide'].includes(tab) ? tab : 'home'); checkSeen(); checkReward(); }
   else if (!$('#s_quit').value) $('#s_quit').value = toLocalInput(Date.now());
 }
 
@@ -228,7 +350,7 @@ function show() {
 let sosTrig = null, cdT = null, brT = null, leftS = 180;
 function renderSos() {
   const r = S.reasons.slice(0, 2);
-  $('#sosWhy').innerHTML = (r.length ? r : [won(saved()) + ' 아꼈어요']).map(x => '<span>' + esc(x) + '</span>').join('');
+  $('#sosWhy').innerHTML = (S.note ? '<p class="sos-note">' + esc(S.note) + '</p>' : '') + (r.length ? r : [won(saved()) + ' 아꼈어요']).map(x => '<span>' + esc(x) + '</span>').join('') + (S.reward.price > 0 && !rewardReached() ? '<span>' + esc((S.reward.name || '보상') + '까지 ' + Math.min(99, Math.floor(rewardGot() / S.reward.price * 100)) + '%') + '</span>' : '');
   $('#sosTrig').innerHTML = TRIG.slice(0, 7).map(t => '<button class="chip" data-act="sosTrig" data-k="' + t[0] + '" aria-pressed="' + (sosTrig === t[0]) + '">' + esc(t[1]) + '</button>').join('');
   $('#sosPlan').textContent = sosTrig && S.plans[sosTrig] ? '→ ' + S.plans[sosTrig] : '';
 }
@@ -241,7 +363,7 @@ function stopSos() { clearInterval(cdT); clearTimeout(brT); cdT = null; $('#orb'
 
 /* ---------- 오버레이 ---------- */
 let lastFocus = null;
-const OVS = ['#sos', '#slip', '#settings', '#stageSheet', '#importSheet'];
+const OVS = ['#sos', '#slip', '#settings', '#stageSheet', '#importSheet', '#celebrate'];
 function openOv(id) { lastFocus = document.activeElement; $(id).hidden = false; document.body.style.overflow = 'hidden'; const b = $(id).querySelector('[data-act=close]'); if (b) b.focus({ preventScroll: true }); }
 function closeOv(id) { $(id).hidden = true; if (OVS.every(x => $(x).hidden)) document.body.style.overflow = ''; if (id === '#sos') stopSos(); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); }
 document.addEventListener('keydown', e => {
@@ -252,6 +374,8 @@ $$('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o) cl
 
 function restart() {
   const e = el(); if (e > 0) S.best = Math.max(S.best || 0, e);
+  // 다시 시작하면 아낀 돈도 0부터라 보상 진행도 처음부터
+  S.reward.base = 0; S.reward.celebrated = '';
   S.resets = (S.resets || 0) + 1; S.quitAt = Date.now(); S.seen = 0; save(true);
   ['#slip', '#settings'].forEach(id => { if (!$(id).hidden) closeOv(id); });
   renderAll(); setTab('home'); toast('다시 시작했어요'); syncPush();
@@ -259,7 +383,7 @@ function restart() {
 function slip() {
   const st = pledgeState();
   if (st === 'active') { S.pledge.broken = true; save(true); renderPledge(); renderTiles(); }
-  $('#slipPledge').innerHTML = st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 돌려받지 않아요</p>' : '';
+  $('#slipPledge').innerHTML = (st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 돌려받지 않아요</p>' : '') + (S.note ? '<p class="sos-note" style="margin-top:14px">' + esc(S.note) + '</p>' : '');
   openOv('#slip');
 }
 let wipeArmed = false;
@@ -304,11 +428,19 @@ async function loadVapid() {
 }
 const b64ToU8 = b => { const p = '='.repeat((4 - b.length % 4) % 4), s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 function pushPayload(sub) {
+  const N = S.notify, tt = topTrigger();
   return {
     subscription: sub.toJSON ? sub.toJSON() : sub,
     quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack,
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul',
-    prefs: { milestones: !!S.notify.milestones, dailyHour: +S.notify.dailyHour, risk: !!S.notify.risk, riskHour: riskHour() }
+    openedAt: Date.now(),
+    prefs: { milestones: !!N.milestones, dailyHour: +N.dailyHour, risk: !!N.risk, riskHour: riskHour(), reward: !!N.reward, nudge: !!N.nudge, vows: !!N.vows },
+    vows: N.vows ? {
+      reasons: S.reasons.slice(0, 5), note: S.note,
+      reward: S.reward.price > 0 ? { name: S.reward.name, price: S.reward.price, base: S.reward.base || 0 } : null,
+      pledge: S.pledge.amount > 0 && S.pledge.holder ? { amount: S.pledge.amount, until: S.pledge.until, broken: S.pledge.broken } : null,
+      riskPlan: tt && S.plans[tt] ? S.plans[tt] : ''
+    } : null
   };
 }
 async function currentSub() { if (!pushCapable()) return null; const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
@@ -317,10 +449,12 @@ async function syncPush() {
   try {
     const sub = await currentSub(); if (!sub) { S.notify.on = false; save(true); renderNotify(); return; }
     const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pushPayload(sub)) });
-    if (r.ok) ls.del('quit-push-dirty'); else ls.set('quit-push-dirty', '1');
+    if (r.ok) { ls.del('quit-push-dirty'); ls.set('quit-push-synced', String(Date.now())); } else ls.set('quit-push-dirty', '1');
   } catch (e) { ls.set('quit-push-dirty', '1'); }
 }
 let syncT = null; function syncPushSoon() { clearTimeout(syncT); syncT = setTimeout(syncPush, 1500); }
+// 앱을 열 때마다(30분에 한 번까지) 서버에 '열었음'을 알려 안부 알림 기준을 갱신
+function syncOnOpen() { if (!S || !S.notify.on) return; const t = +ls.get('quit-push-synced') || 0; if (Date.now() - t > 30 * MIN || ls.get('quit-push-dirty')) syncPush(); }
 async function pushOn() {
   if (!pushCapable()) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
   if (isIOS() && !isStandalone()) { toast('홈 화면에 추가한 앱에서 켤 수 있어요'); return; }
@@ -335,6 +469,7 @@ async function pushOn() {
     S.notify.on = true; save(true);
     const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pushPayload(sub)) });
     if (!r.ok) throw new Error('subscribe ' + r.status);
+    ls.set('quit-push-synced', String(Date.now()));
     toast('알림을 켰어요');
   } catch (e) {
     console.error(e); S.notify.on = false; save(true);
@@ -365,7 +500,7 @@ function renderNotify() {
   if (!pushCapable()) msg = isIOS() ? 'iOS 16.4 이상에서, 홈 화면에 추가한 앱으로 열면 켤 수 있어요.' : '이 브라우저는 알림을 지원하지 않아요.';
   else if (isIOS() && !isStandalone()) msg = '홈 화면에 추가한 앱으로 열면 켤 수 있어요.';
   else if (perm === 'denied') msg = '알림이 차단돼 있어요. 설정 앱 → 알림 → 금연에서 허용해 주세요.';
-  else msg = on ? '켜져 있어요. 앱을 닫아도 알려 드려요.' : '회복 단계, 매일 체크인, 흔들리는 시간에 알려 드려요.';
+  else msg = on ? '켜져 있어요. 앱을 닫아도 알려 드려요.' : '회복 단계, 아낀 돈, 보상 달성, 흔들리는 시간에 알려 드려요.';
   $('#nStatus').textContent = msg;
   const can = pushCapable() && !(isIOS() && !isStandalone()) && perm !== 'denied';
   $('#nToggle').hidden = !can && !on;
@@ -375,6 +510,9 @@ function renderNotify() {
   $('#n_ms').checked = !!S.notify.milestones;
   $('#n_daily').value = String(S.notify.dailyHour);
   $('#n_risk').checked = !!S.notify.risk;
+  $('#n_reward').checked = !!S.notify.reward;
+  $('#n_nudge').checked = !!S.notify.nudge;
+  $('#n_vows').checked = !!S.notify.vows;
   const rh = riskHour();
   $('#n_riskInfo').textContent = rh === null ? '기록이 3개 이상 쌓이면 시작돼요' : rh + '시부터 4시간';
 }
@@ -382,21 +520,23 @@ function renderNotify() {
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (b.tagName === 'A') e.preventDefault();
   if (a === 'tab') setTab(b.dataset.t);
   else if (a === 'sos') startSos();
   else if (a === 'close') closeOv(b.dataset.ov);
   else if (a === 'settings') { $('#e_quit').value = toLocalInput(S.quitAt); $('#e_per').value = S.perDay; $('#e_price').value = S.price; $('#ver').textContent = '버전 ' + APP_VERSION; renderNotify(); openOv('#settings'); }
   else if (a === 'cat') { cat = b.dataset.c; renderBody(); }
   else if (a === 'stage') openStage(b.dataset.id);
-  else if (a === 'sugReason') { if (S.reasons.length < 10) { S.reasons.push(b.dataset.v); save(true); renderReasons(); } }
-  else if (a === 'delReason') { S.reasons.splice(+b.dataset.i, 1); save(true); renderReasons(); }
+  else if (a === 'sugReason') { if (S.reasons.length < 10) { S.reasons.push(b.dataset.v); save(true); renderReasons(); renderVow(); syncPushSoon(); } }
+  else if (a === 'delReason') { S.reasons.splice(+b.dataset.i, 1); save(true); renderReasons(); renderVow(); syncPushSoon(); }
   else if (a === 'sosTrig') { sosTrig = b.dataset.k; renderSos(); }
-  else if (a === 'sosOk') { addCraving({ trigger: sosTrig, outcome: 'resisted' }); closeOv('#sos'); toast('잘 버텼어요'); }
+  else if (a === 'sosOk') { addCraving({ trigger: sosTrig, outcome: 'resisted' }); closeOv('#sos'); toast('잘 버텼어요. ' + won(saved()) + ' 지켰어요'); }
   else if (a === 'sosFail') { addCraving({ trigger: sosTrig, outcome: 'smoked' }); closeOv('#sos'); slip(); }
   else if (a === 'restart') restart();
   else if (a === 'wipe') wipe();
   else if (a === 'delc') delCraving(b.dataset.id);
-  else if (a === 'newPledge') { S.pledge.broken = false; S.pledge.until = Date.now() + 182 * DAY; save(true); renderPledge(); renderTiles(); }
+  else if (a === 'newPledge') { S.pledge.broken = false; S.pledge.until = Date.now() + 182 * DAY; save(true); renderPledge(); renderTiles(); syncPushSoon(); }
+  else if (a === 'rewardBought') rewardBought();
   else if (a === 'notifyToggle') { if (S.notify.on) pushOff(); else pushOn(); }
   else if (a === 'notifyTest') pushTest();
   else if (a === 'exportData') exportData();
@@ -407,22 +547,27 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target; if (!S) return;
   const ensure = () => { if (!S.pledge.until) S.pledge.until = Date.now() + 182 * DAY; };
-  if (t.id === 'rwName') { S.reward.name = t.value; save(); renderRewardProg(); renderTiles(); }
-  else if (t.id === 'rwPrice') { S.reward.price = Math.max(0, +t.value || 0); save(); renderRewardProg(); renderTiles(); }
-  else if (t.id === 'plAmt') { S.pledge.amount = Math.max(0, +t.value || 0); ensure(); save(); renderPledgeStatus(); renderTiles(); }
-  else if (t.id === 'plWho') { S.pledge.holder = t.value; ensure(); save(); renderPledgeStatus(); renderTiles(); }
-  else if (t.id === 'plUntil') { if (t.value) { S.pledge.until = fromDateInput(t.value); save(); renderPledgeStatus(); renderTiles(); } }
-  else if (t.dataset.plan) { S.plans[t.dataset.plan] = t.value; save(); }
+  if (t.id === 'rwName') { S.reward.name = t.value; save(); renderRewardProg(); renderMoney(); renderTiles(); syncPushSoon(); }
+  else if (t.id === 'rwPrice') { S.reward.price = Math.max(0, +t.value || 0); save(); renderRewardProg(); renderMoney(); renderTiles(); syncPushSoon(); }
+  else if (t.id === 'noteIn') { S.note = t.value.slice(0, 120); save(); renderVow(); syncPushSoon(); }
+  else if (t.id === 'plAmt') { S.pledge.amount = Math.max(0, +t.value || 0); ensure(); save(); renderPledgeStatus(); renderTiles(); renderVow(); syncPushSoon(); }
+  else if (t.id === 'plWho') { S.pledge.holder = t.value; ensure(); save(); renderPledgeStatus(); renderTiles(); renderVow(); syncPushSoon(); }
+  else if (t.id === 'plUntil') { if (t.value) { S.pledge.until = fromDateInput(t.value); save(); renderPledgeStatus(); renderTiles(); syncPushSoon(); } }
+  else if (t.dataset.plan) { S.plans[t.dataset.plan] = t.value; save(); syncPushSoon(); }
 });
 document.addEventListener('change', e => {
   const t = e.target; if (!S) return;
   if (t.dataset.todo) { S.todo[t.dataset.todo] = t.checked; save(true); }
+  else if (t.id === 'rwPrice' || t.id === 'rwName') checkReward();
   else if (t.id === 'n_ms') { S.notify.milestones = t.checked; save(true); syncPush(); }
   else if (t.id === 'n_daily') { S.notify.dailyHour = +t.value; save(true); syncPush(); }
   else if (t.id === 'n_risk') { S.notify.risk = t.checked; save(true); syncPush(); }
+  else if (t.id === 'n_reward') { S.notify.reward = t.checked; save(true); syncPush(); }
+  else if (t.id === 'n_nudge') { S.notify.nudge = t.checked; save(true); syncPush(); }
+  else if (t.id === 'n_vows') { S.notify.vows = t.checked; save(true); syncPush(); }
 });
 $('#imFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) importFrom(await f.text()); e.target.value = ''; });
-$('#reasonForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#reasonIn').value.trim(); if (!v || S.reasons.length >= 10) return; S.reasons.push(v); $('#reasonIn').value = ''; save(true); renderReasons(); });
+$('#reasonForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#reasonIn').value.trim(); if (!v || S.reasons.length >= 10) return; S.reasons.push(v); $('#reasonIn').value = ''; save(true); renderReasons(); renderVow(); syncPushSoon(); });
 $('#setupForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#s_quit').value).getTime(); if (!q) return;
   S = blank(); S.quitAt = q; S.perDay = Math.max(1, +$('#s_per').value || 10); S.price = Math.max(0, +$('#s_price').value || 0); S.pledge.until = q + 182 * DAY;
@@ -440,9 +585,9 @@ let tk = 0;
 setInterval(() => {
   if (!S || !S.quitAt || $('#app').hidden) return;
   renderClock();
-  if (++tk % 20 === 0) { renderStats(); renderStrip(); renderTiles(); renderRewardProg(); renderPledgeStatus(); if (tab === 'body' && $('#stageSheet').hidden) renderBody(); checkSeen(); }
+  if (++tk % 30 === 0) { renderStats(); renderStrip(); renderRings(); renderTiles(); renderRewardProg(); renderPledgeStatus(); if (tab === 'home') renderMoney(); if (tab === 'body' && $('#stageSheet').hidden) renderBody(); checkSeen(); checkReward(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.quitAt) { renderAll(); checkSeen(); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { }); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.quitAt) { renderAll(); checkSeen(); checkReward(); syncOnOpen(); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { }); } });
 window.addEventListener('online', () => { if (ls.get('quit-push-dirty')) syncPush(); });
 
 /* ---------- 시작 ---------- */
@@ -451,7 +596,7 @@ function start() {
   if (isIOS() && !isStandalone() && !ls.get(IK)) $('#install').hidden = false;
   show();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').then(() => { if (S && S.notify.on) syncPush(); }).catch(err => console.warn('sw', err));
+    navigator.serviceWorker.register('/sw.js').then(() => syncOnOpen()).catch(err => console.warn('sw', err));
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded || !ls.get('quit-sw-ready')) { ls.set('quit-sw-ready', '1'); return; } reloaded = true; doSave(); location.reload(); });
   }

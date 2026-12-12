@@ -4,6 +4,21 @@ import { lastPassed } from './_lib/plan.js';
 
 const MAX_SUBS = 10; // 개인용이라 기기 10대까지만
 
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+// 알림 문구에 쓰는 다짐(사용자가 '알림에 내 다짐 넣기'를 켰을 때만 옴)
+function cleanVows(v) {
+  if (!v || typeof v !== 'object') return null;
+  return {
+    reasons: Array.isArray(v.reasons) ? v.reasons.map(r => str(r, 60)).filter(Boolean).slice(0, 5) : [],
+    note: str(v.note, 120),
+    reward: v.reward && num(v.reward.price) > 0 ? { name: str(v.reward.name, 30), price: num(v.reward.price), base: num(v.reward.base) } : null,
+    pledge: v.pledge && num(v.pledge.amount) > 0 ? { amount: num(v.pledge.amount), until: num(v.pledge.until), broken: !!v.pledge.broken } : null,
+    riskPlan: str(v.riskPlan, 40)
+  };
+}
+
 export async function POST(request) {
   const b = await body(request);
   if (!b || !validSubscription(b.subscription)) return json({ error: '구독 정보가 올바르지 않아요' }, 400);
@@ -16,23 +31,34 @@ export async function POST(request) {
 
   const now = Date.now();
   const prefs = b.prefs || {};
+  const opened = Number(b.openedAt);
+  const lastOpen = Number.isFinite(opened) && opened <= now + 60000 ? Math.max(opened, prev ? Number(prev.lastOpen) || 0 : 0) : (prev ? prev.lastOpen : now);
   const rec = {
     subscription: { endpoint: b.subscription.endpoint, keys: { p256dh: b.subscription.keys.p256dh, auth: b.subscription.keys.auth } },
     quitAt,
-    perDay: Number(b.perDay) || 0,
-    price: Number(b.price) || 0,
-    perPack: Number(b.perPack) || 20,
-    tz: typeof b.tz === 'string' ? b.tz.slice(0, 64) : 'Asia/Seoul',
+    perDay: num(b.perDay),
+    price: num(b.price),
+    perPack: num(b.perPack) || 20,
+    tz: str(b.tz, 64) || 'Asia/Seoul',
     prefs: {
       milestones: prefs.milestones !== false,
       dailyHour: Number.isInteger(prefs.dailyHour) ? prefs.dailyHour : -1,
       risk: !!prefs.risk,
-      riskHour: Number.isInteger(prefs.riskHour) ? prefs.riskHour : null
+      riskHour: Number.isInteger(prefs.riskHour) ? prefs.riskHour : null,
+      reward: prefs.reward !== false,
+      nudge: prefs.nudge !== false,
+      vows: prefs.vows !== false
     },
+    vows: prefs.vows !== false ? cleanVows(b.vows) : null,
     // 금연 시작 시각이 바뀌면(다시 시작) 지난 단계는 건너뛰고 앞으로 올 단계부터 알려요.
     lastAt: prev && prev.quitAt === quitAt ? prev.lastAt : lastPassed(now - quitAt),
     lastDaily: prev ? prev.lastDaily : null,
     lastRisk: prev ? prev.lastRisk : null,
+    lastReward: prev ? prev.lastReward || null : null,
+    lastOpen,
+    lastNudge: prev ? prev.lastNudge || 0 : 0,
+    nudgeFor: prev ? prev.nudgeFor || 0 : 0,
+    nudgeCount: prev ? prev.nudgeCount || 0 : 0,
     updatedAt: now
   };
   await putSub(id, rec);
