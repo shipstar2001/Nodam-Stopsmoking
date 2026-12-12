@@ -1,11 +1,11 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v1.0.1';
+const VERSION = 'v1.0.2';
 const CACHE = 'quit-' + VERSION;
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/manifest.webmanifest',
-  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
-  '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/badge-72.png'
+  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/manifest.webmanifest?v=2',
+  '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/maskable-512.png?v=2',
+  '/icons/apple-touch-icon.png?v=2', '/icons/favicon-32.png?v=2', '/icons/badge-72.png?v=2'
 ];
 
 self.addEventListener('install', e => {
@@ -55,8 +55,8 @@ self.addEventListener('push', e => {
   const title = d.title || '금연';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/badge-72.png',
+    icon: '/icons/icon-192.png?v=2',
+    badge: '/icons/badge-72.png?v=2',
     tag: d.tag || 'quit',
     data: { url: d.url || '/' }
   }));
