@@ -28,8 +28,9 @@ vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
 
 | 알림 | 언제 | 내용 |
 | --- | --- | --- |
-| 회복 단계·기념일 | 20분, 12시간, 1일, 3일, 1주, 2주 … 20년 | 회복 내용, 아낀 돈과 환산(커피·영화·치킨) |
-| 매일 체크인 | 고른 시각 (기본 밤 9시) | 제목에 아낀 돈, 본문은 날마다 바뀌는 한 줄: 내 이유, 남긴 말, 보상 진행, 서약 남은 날, 다음 회복, 응원 문구 |
+| 회복 단계·기념일 | 20분, 12시간, 1일, 3일, 1주, 2주 … 20년 | 회복 내용, 아낀 돈과 그 돈으로 살 수 있는 것 |
+| 매일 체크인 | 고른 시각 (기본 밤 9시) | 제목에 아낀 돈, 본문은 자동 생성 응원 문구 한 줄 |
+| 응원 (v1.2) | 하루 응원 횟수 2~3번이면 낮 12시, 오전 9시에도 | 내 기록(아낀 돈·회복 단계·쌓인 시간·다짐)과 버티는 요령, 말투별 응원으로 만든 문구 중 최근 40개와 겹치지 않고 지난번과 다른 분류로 골라요 |
 | 보상 목표 | 절반 왔을 때, 다 모였을 때 | 달성하면 앱에서 '샀어요' → 다음 보상 |
 | 흔들리는 시간 | 욕구 기록 3개 이상일 때, 가장 많이 흔들린 4시간대 시작 | 그 상황에 정해 둔 행동 |
 | 안부 | 앱을 이틀 넘게 안 열었을 때, 낮 10~21시, 이틀 간격 최대 3번 | 금연 일수·아낀 돈, 남긴 말 |
@@ -174,3 +175,11 @@ npx vercel --prod
 회복 단계: [WHO](https://www.who.int/news-room/q-a-detail/health-benefits-of-smoking-cessation), [CDC](https://www.cdc.gov/tobacco/about/benefits-of-quitting.html), [NCI 금단 증상](https://www.cancer.gov/about-cancer/causes-prevention/risk/tobacco/withdrawal-fact-sheet), [NHS](https://www.nhs.uk/better-health/quit-smoking/why-quit-smoking/benefits-of-quitting-smoking/), [Kenford 1994](https://doi.org/10.1001/jama.271.8.589).
 웹 푸시 조건: [WebKit, Web Push for Web Apps on iOS and iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/limits).
+
+## v1.2에서 바뀐 것
+
+- 홈의 아낀 돈 카드: 지금 살 수 있는 것 3개, 다음 목표까지 남은 돈과 날짜, '금액별로 살 수 있는 것 보기' 목록(1만 원 이하 ~ 20만 원 이상, 내 보상 포함)
+- 가격 기준: 음식은 한국소비자원 참가격 2026년 서울 평균을 반올림(일부 근사), 나머지는 대략적인 시세 (`public/buys.js`에서 고칠 수 있어요)
+- 오늘의 응원: '다른 말'로 넘겨 보기, '모아 보기'에서 전체 문구와 받은 알림(최근 60개) 보기, 말투 고르기
+- 응원 문구는 외부 AI 없이 `public/cheers.js`가 내 기록으로 만들어요. 앱 화면과 알림 서버가 같은 생성기를 써요.
+

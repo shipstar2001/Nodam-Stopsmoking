@@ -1,9 +1,9 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v1.1.1';
+const VERSION = 'v1.2.0';
 const CACHE = 'quit-' + VERSION;
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/manifest.webmanifest?v=2',
+  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/manifest.webmanifest?v=2',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/maskable-512.png?v=2',
   '/icons/apple-touch-icon.png?v=2', '/icons/favicon-32.png?v=2', '/icons/badge-72.png?v=2'
 ];
@@ -49,17 +49,32 @@ self.addEventListener('fetch', e => {
   );
 });
 
+// 받은 알림을 앱의 '받은 알림'에서 다시 볼 수 있게 보관(최근 60개). 'quit-'로 시작하지 않아 업데이트해도 안 지워져요.
+const INBOX = 'inbox-v1', INBOX_KEY = '/__inbox';
+async function keepInInbox(d) {
+  try {
+    const c = await caches.open(INBOX);
+    const r = await c.match(INBOX_KEY);
+    const list = r ? await r.json() : [];
+    list.unshift({ at: Date.now(), title: String(d.title || '금연'), body: String(d.body || ''), tag: String(d.tag || '') });
+    await c.put(INBOX_KEY, new Response(JSON.stringify(list.slice(0, 60)), { headers: { 'content-type': 'application/json' } }));
+  } catch (_) { }
+}
+
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || '금연';
-  e.waitUntil(self.registration.showNotification(title, {
-    body: d.body || '',
-    icon: '/icons/icon-192.png?v=2',
-    badge: '/icons/badge-72.png?v=2',
-    tag: d.tag || 'quit',
-    data: { url: d.url || '/' }
-  }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body: d.body || '',
+      icon: '/icons/icon-192.png?v=2',
+      badge: '/icons/badge-72.png?v=2',
+      tag: d.tag || 'quit',
+      data: { url: d.url || '/' }
+    }),
+    keepInInbox({ ...d, title })
+  ]));
 });
 
 self.addEventListener('notificationclick', e => {

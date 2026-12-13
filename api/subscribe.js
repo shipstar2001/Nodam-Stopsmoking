@@ -47,13 +47,18 @@ export async function POST(request) {
       riskHour: Number.isInteger(prefs.riskHour) ? prefs.riskHour : null,
       reward: prefs.reward !== false,
       nudge: prefs.nudge !== false,
-      vows: prefs.vows !== false
+      vows: prefs.vows !== false,
+      tone: ['mix', 'warm', 'firm', 'fun'].includes(prefs.tone) ? prefs.tone : 'mix',
+      cheers: [1, 2, 3].includes(prefs.cheers) ? prefs.cheers : 1
     },
     vows: prefs.vows !== false ? cleanVows(b.vows) : null,
     // 금연 시작 시각이 바뀌면(다시 시작) 지난 단계는 건너뛰고 앞으로 올 단계부터 알려요.
     lastAt: prev && prev.quitAt === quitAt ? prev.lastAt : lastPassed(now - quitAt),
     lastDaily: prev ? prev.lastDaily : null,
     lastRisk: prev ? prev.lastRisk : null,
+    lastCheer: prev ? prev.lastCheer || null : null,
+    cheerRecent: prev && Array.isArray(prev.cheerRecent) ? prev.cheerRecent.slice(-40) : [],
+    lastCheerCat: prev ? prev.lastCheerCat || '' : '',
     lastReward: prev ? prev.lastReward || null : null,
     lastOpen,
     lastNudge: prev ? prev.lastNudge || 0 : 0,

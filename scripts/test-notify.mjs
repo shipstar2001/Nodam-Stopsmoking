@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { plan, lastPassed, localParts, rewardState } from '../api/_lib/plan.js';
 import { MIN, HOUR, DAY, STAGES, milestones } from '../public/stages.js';
+import { cheerPool, cheerOrder } from '../public/cheers.js';
+import { canBuy, nextBuy } from '../public/buys.js';
 
 const quitAt = Date.UTC(2026, 11, 11, 4, 0); // 2026-12-11 13:00 KST
 const vows = { reasons: ['숨차지 않게 뛰기'], note: '너는 할 수 있어', reward: { name: '러닝화', price: 10000, base: 0 }, pledge: null, riskPlan: '바로 일어나서 양치' };
@@ -87,5 +89,38 @@ for (let i = 0; i < 7; i++) { const t = nine + i * DAY; const b = only(plan({ ..
 assert.equal(plan({ ...sub, lastOpen: quitAt + 30 * DAY, prefs: { milestones: false, dailyHour: -1, risk: false, reward: false, nudge: false } }, quitAt + 30 * DAY).length, 0);
 assert.equal(plan(sub, quitAt - HOUR).length, 0);
 
+// 11) 응원 알림: 하루 3번(21시·12시·9시), 같은 시각엔 한 번만, 최근 문구는 반복 안 함, 분류가 연달아 같지 않음
+let s3 = { ...sub, prefs: { ...sub.prefs, cheers: 3 }, lastAt: 1e15, lastRisk: 'x', lastReward: { id: '러닝화|10000|0', stage: 100 } };
+const slots = [], seen = [];
+for (let d = 0; d < 14; d++) for (const h of [9, 12, 21]) {
+  const t = Date.UTC(2026, 11, 14 + d, h - 9, 5);
+  s3.lastOpen = t;
+  const it = plan(s3, t).filter(x => x.tag === 'daily' || x.tag === 'cheer');
+  assert.equal(it.length, 1, `slot ${d} ${h}`);
+  assert.equal(it[0].tag, h === 21 ? 'daily' : 'cheer');
+  s3 = { ...s3, ...it[0].patch };
+  assert.equal(plan(s3, t + 20 * MIN).filter(x => x.tag === 'daily' || x.tag === 'cheer').length, 0, '같은 시각 두 번 안 보냄');
+  slots.push(it[0]); seen.push(s3.cheerRecent.at(-1));
+}
+assert.equal(new Set(seen.slice(-40)).size, Math.min(40, seen.length), '최근 40개 안에 반복 없음');
+for (let i = 1; i < slots.length; i++) assert.notEqual(s3.cheerRecent && slots[i].patch.lastCheerCat, slots[i - 1].patch.lastCheerCat, '분류 연속');
+assert.equal(plan({ ...s3, prefs: { ...s3.prefs, cheers: 1 } }, Date.UTC(2026, 11, 30, 3, 5)).filter(x => x.tag === 'cheer').length, 0, '1번이면 낮 응원 없음');
+
+// 12) 말투 거르기, 조사, 금액별 목록
+const ctx = { e: 20 * DAY, perDay: 5, price: 4500, perPack: 20, vows, now: quitAt + 20 * DAY };
+const warm = cheerPool({ ...ctx, tone: 'warm' });
+assert.ok(warm.every(c => !c.tone || c.tone === 'warm'));
+const all = cheerPool({ ...ctx, tone: 'mix' });
+for (const d of [0.5, 2, 4, 20, 100, 400]) { const ps = cheerPool({ ...ctx, e: d * DAY, tone: 'mix' }); assert.ok(!ps.some(c => /지금 몸에서는: 금단 증상이 가장 심한 때/.test(c.text)) || (d >= 1 && d < 3), d + '일: ' + ps.map(c => c.text).filter(t => /심한/.test(t))); }
+assert.ok(all.length > warm.length && all.length >= 40, 'pool ' + all.length);
+assert.ok(!all.some(c => /마리이|잔이 됐|그릇이 됐/.test(c.text)), all.map(c => c.text).join('\n'));
+assert.equal(new Set(all.map(c => c.id)).size, all.length, 'id 중복');
+assert.equal(cheerOrder(all, 'x').length, all.length);
+assert.deepEqual(canBuy(22500, 3).map(b => b.id), ['samgyup', 'samgye', 'movie']);
+assert.equal(nextBuy(22500).id, 'chicken');
+assert.equal(canBuy(1000).length, 0);
+
 console.log('ok:', STAGES.length, 'stages,', milestones().length, 'notification points');
 console.log('예시 체크인 문구:', [...bodies].slice(0, 3).join(' / '));
+console.log('20일째 응원 문구 수:', all.length, '/ 2주 동안 보낸 응원 예시:');
+slots.slice(0, 6).forEach(x => console.log('  ', x.title, '|', x.body));

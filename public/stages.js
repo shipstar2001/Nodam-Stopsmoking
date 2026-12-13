@@ -1,4 +1,6 @@
 // 회복 단계와 알림 시점. 앱 화면(app.js)과 서버 알림(api/_lib/plan.js)이 같이 씁니다.
+import { canBuy, buyLabel } from './buys.js';
+
 export const MIN = 6e4, HOUR = 36e5, DAY = 864e5, YEAR = 365 * DAY;
 
 export const SOURCES = {
@@ -98,13 +100,7 @@ export function milestones() {
   return [...map.values()].sort((a, b) => a.at - b.at);
 }
 
-// 아낀 돈 계산과 환산(화면과 서버가 같이 씀). 환산 가격은 대략적인 기준값이에요.
-export const EQUIV = [
-  { name: '커피', unit: '잔', price: 4500 },
-  { name: '영화', unit: '편', price: 15000 },
-  { name: '치킨', unit: '마리', price: 23000 }
-];
-export const EQUIV_NOTE = '커피 4,500원 · 영화 15,000원 · 치킨 23,000원 기준';
+// 아낀 돈 계산과 환산(화면과 서버가 같이 씀). 살 수 있는 것 목록은 buys.js에 있어요.
 export const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
 export function savedAt(elapsed, perDay, price, perPack) {
   const n = Math.max(0, Math.floor(Math.max(0, elapsed) / DAY * (Number(perDay) || 0)));
@@ -112,9 +108,6 @@ export function savedAt(elapsed, perDay, price, perPack) {
 }
 // 가장 비싼 것부터 1개 이상 살 수 있는 것 하나: "치킨 3마리"
 export function equivText(money) {
-  for (let i = EQUIV.length - 1; i >= 0; i--) {
-    const e = EQUIV[i], k = Math.floor(money / e.price);
-    if (k >= 1) return e.name + ' ' + k + e.unit;
-  }
-  return '';
+  const c = canBuy(money, 1)[0];
+  return c ? buyLabel(c) : '';
 }

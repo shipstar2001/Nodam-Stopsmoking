@@ -1,5 +1,6 @@
 // 언제 어떤 알림을 보낼지 정하는 순수 함수. 네트워크나 저장소를 건드리지 않아 테스트하기 쉬워요.
 import { milestones, STAGES, DAY, won, savedAt, equivText } from '../../public/stages.js';
+import { cheerPool, pickCheer, cheerTitle } from '../../public/cheers.js';
 
 const MS = milestones();
 
@@ -20,14 +21,6 @@ export function lastPassed(elapsed) {
 const seedOf = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
-const CHEERS = [
-  '어제의 나보다 오늘의 내가 더 강해요.',
-  '갈망은 파도예요. 3분이면 지나가요.',
-  '한 개비도 안 피운 하루가 또 쌓였어요.',
-  '지금 이 순간에도 몸은 회복하고 있어요.',
-  '오늘 참은 한 번이 내일을 더 쉽게 만들어요.',
-  '담배가 주던 건 잠깐의 안도였어요. 지금은 진짜 안도를 쌓는 중이에요.'
-];
 
 export function money(sub, e) {
   const { n, money } = savedAt(e, sub.perDay, sub.price, sub.perPack);
@@ -46,18 +39,19 @@ export function rewardState(sub, e) {
   return { id: `${r.name}|${r.price}|${r.base || 0}`, name: r.name || '보상', price: Number(r.price), pct, stage, days };
 }
 
-// 다짐에서 나온 동기부여 문장들
-function vowLines(sub, e, now) {
-  const v = sub.vows || {}, out = [];
-  for (const r of (v.reasons || [])) out.push(`'${r}' 이걸 위해 오늘도 0개비.`);
-  if (v.note) out.push(`예전의 내가 남긴 말: '${v.note}'`);
-  const rs = rewardState(sub, e);
-  if (rs && rs.stage < 100) out.push(`${rs.name}까지 ${rs.pct}% · 이대로면 약 ${rs.days}일 뒤예요.`);
-  const p = v.pledge;
-  if (p && p.amount > 0 && !p.broken && p.until > now) out.push(`서약금 ${won(p.amount)} 지키는 중 · ${Math.ceil((p.until - now) / DAY)}일 남았어요.`);
-  const nx = STAGES.find(s => s.at > e);
-  if (nx) out.push(`다음 회복까지 ${Math.max(1, Math.ceil((nx.at - e) / DAY))}일: ${nx.title}.`);
-  return out;
+// 이 구독자의 기록으로 만든 응원 문구들
+export function cheersFor(sub, now, catOnly) {
+  const p = sub.prefs || {};
+  const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now });
+  return catOnly ? pool.filter(c => c.cat === catOnly) : pool;
+}
+// 매일 체크인 시각 + 하루 응원 횟수(1~3)에 따라 더 보내는 시각
+const EXTRA = [12, 9, 18, 15];
+export function cheerHours(p) {
+  const dh = Number(p.dailyHour);
+  if (!Number.isInteger(dh) || dh < 0) return [];
+  const n = Math.min(3, Math.max(1, Number(p.cheers) || 1));
+  return [dh, ...EXTRA.filter(h => h !== dh).slice(0, n - 1)];
 }
 
 // 반환: [{ tag, title, body, patch }] — 보내는 데 성공한 것만 patch를 저장하세요.
@@ -71,23 +65,33 @@ export function plan(sub, now) {
   const lp = localParts(now, sub.tz);
   const day = Math.floor(e / DAY) + 1;
   const m = money(sub, e);
-  const year = won(dailySave(sub) * 365);
 
   // 1) 회복 단계·기념일
   if (p.milestones !== false) {
     const due = MS.filter(x => x.at <= e && x.at > (Number(sub.lastAt) || 0));
     if (due.length) {
       const x = due[due.length - 1]; // 여러 개가 밀렸으면 가장 최근 것 하나만
-      const body = x.day ? `${x.body ? x.body + '. ' : ''}${m.line}` : `${x.body}. ${pick(CHEERS, seedOf(x.at))}`;
+      const gen = pickCheer(cheersFor(sub, now, 'cheer'), [], seedOf(x.at));
+      const body = x.day ? `${x.body ? x.body + '. ' : ''}${m.line}` : `${x.body}.${gen ? ' ' + gen.text : ''}`;
       out.push({ tag: 'milestone', title: x.title, body, patch: { lastAt: x.at } });
     }
   }
 
-  // 2) 매일 체크인: 아낀 돈 + 다짐이나 응원 한 줄(날마다 바뀜)
-  const dh = Number(p.dailyHour);
-  if (Number.isInteger(dh) && dh >= 0 && lp.hour === dh && sub.lastDaily !== lp.date) {
-    const pool = [...(p.vows !== false ? vowLines(sub, e, now) : []), ...CHEERS, `이대로면 1년에 ${year}을 아껴요.`];
-    out.push({ tag: 'daily', title: `금연 ${day}일째 · ${won(m.money)} 아낌`, body: pick(pool, seedOf(lp.date)), patch: { lastDaily: lp.date } });
+  // 2) 매일 체크인 + 응원: 내 기록으로 만든 문구 중 최근에 안 보낸 것, 지난번과 다른 분류로
+  const hours = cheerHours(p);
+  if (hours.includes(lp.hour)) {
+    const main = lp.hour === hours[0];
+    const sentMap = sub.lastCheer && sub.lastCheer.date === lp.date ? sub.lastCheer.hours || [] : [];
+    const already = sentMap.includes(lp.hour) || (main && sub.lastDaily === lp.date);
+    if (!already) {
+      const recent = Array.isArray(sub.cheerRecent) ? sub.cheerRecent : [];
+      const c = pickCheer(cheersFor(sub, now), recent, seedOf(lp.date + ':' + lp.hour), sub.lastCheerCat || '');
+      if (c) {
+        const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-40), lastCheerCat: c.cat };
+        if (main) patch.lastDaily = lp.date;
+        out.push({ tag: main ? 'daily' : 'cheer', title: main ? `금연 ${day}일째 · ${won(m.money)} 아낌` : cheerTitle(c, day), body: c.text, patch });
+      }
+    }
   }
 
   // 3) 보상 목표: 절반, 달성

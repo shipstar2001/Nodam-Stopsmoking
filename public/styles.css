@@ -244,3 +244,36 @@ input.sw:checked::after{transform:translateX(20px);width:26px;height:26px;border
 .ce-ring path{fill:none;stroke:var(--g);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
 .ce-t{display:block;font-size:24px;font-weight:800;margin:8px 0 0}
 .list li>span.num{flex:none;width:26px}
+/* v1.2 아낀 돈으로 살 것 · 응원 */
+.buy-h{font-size:13px;font-weight:700;color:var(--mut);margin-top:18px}
+.buy-next{margin-top:12px;background:var(--soft);border-radius:14px;padding:12px 14px}
+.buy-next-t{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut);margin-bottom:8px}
+.buy-next-t b{color:var(--ink);font-weight:700}
+.buy-next .bar{background:var(--card);margin-top:0}
+.btn.wide-s{width:100%;margin-top:12px}
+.buy-sum{margin:14px 0 4px;color:var(--mut);font-size:15px}
+.buy-sum b{color:var(--ink);font-size:22px;font-weight:800;margin-right:4px}
+.ch-h{font-size:14px;color:var(--mut);margin:20px 0 4px;font-weight:700}
+.ch-h small{font-weight:600;margin-left:2px}
+.buy-list,.ch-list{list-style:none;margin:0;padding:0}
+.buy-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0}
+.buy-list li+li,.ch-list li+li{border-top:1px solid var(--line)}
+.buy-list .bn{display:grid;gap:1px;font-weight:600}
+.buy-list .bn small{font-size:13px;color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
+.buy-list .bs{font-size:14px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.buy-list li.ok .bs{color:var(--g);font-weight:700}
+.buy-list li.mine{background:var(--gs);margin:0 -10px;padding:11px 10px;border-radius:12px}
+.buy-list .bn-t{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.src{display:inline-block;flex:none;font-style:normal;font-size:11px;font-weight:700;color:var(--mut);background:var(--soft);border-radius:6px;padding:2px 6px;}
+.src.mine{background:var(--g);color:var(--on)}
+.cheer-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cheer-n{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.cheer-hint{font-size:13px;color:var(--mut);margin:2px 0 0}
+.cheer-act{display:flex;gap:8px;margin-top:8px}
+.cheer-act .btn:not(.quiet){background:var(--card)}
+.ch-tone{align-items:center;gap:6px;flex-wrap:nowrap}
+.ch-tone .chip{min-height:34px;padding:0 11px;font-size:13px;flex:none}
+.ch-tone-l{font-size:13px;color:var(--mut);margin-right:2px}
+.ch-list li{padding:11px 0;font-size:15px;line-height:1.5}
+.ch-list.inbox li{display:grid;gap:2px}
+.ib-t{font-size:12px;color:var(--mut);font-weight:600}
