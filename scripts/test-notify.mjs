@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { plan, lastPassed, localParts, rewardState } from '../api/_lib/plan.js';
 import { MIN, HOUR, DAY, STAGES, milestones } from '../public/stages.js';
-import { cheerPool, cheerOrder } from '../public/cheers.js';
-import { canBuy, nextBuy } from '../public/buys.js';
+import { cheerPool, pickCheer } from '../public/cheers.js';
+import { canBuy, nextBuy, lastFood, nextTarget } from '../public/buys.js';
 
 const quitAt = Date.UTC(2026, 11, 11, 4, 0); // 2026-12-11 13:00 KST
 const vows = { reasons: ['숨차지 않게 뛰기'], note: '너는 할 수 있어', reward: { name: '러닝화', price: 10000, base: 0 }, pledge: null, riskPlan: '바로 일어나서 양치' };
@@ -115,7 +115,14 @@ for (const d of [0.5, 2, 4, 20, 100, 400]) { const ps = cheerPool({ ...ctx, e: d
 assert.ok(all.length > warm.length && all.length >= 40, 'pool ' + all.length);
 assert.ok(!all.some(c => /마리이|잔이 됐|그릇이 됐/.test(c.text)), all.map(c => c.text).join('\n'));
 assert.equal(new Set(all.map(c => c.id)).size, all.length, 'id 중복');
-assert.equal(cheerOrder(all, 'x').length, all.length);
+// 무작위: 같은 조건에서 여러 번 고르면 여러 문구가 나옴, 최근 것은 안 나옴
+const picks = new Set(); for (let i = 0; i < 30; i++) picks.add(pickCheer(all, [], '').id);
+assert.ok(picks.size >= 10, 'random ' + picks.size);
+const rec = all.slice(0, all.length - 1).map(c => c.id); assert.equal(pickCheer(all, rec, '').id, all.at(-1).id);
+// 음식 사다리: 다음 목표가 쌓일수록 바뀜
+assert.equal(nextTarget(0).id, 'onigiri'); assert.equal(lastFood(0), null);
+assert.equal(lastFood(22500).id, 'samgyup'); assert.equal(nextTarget(22500).id, 'chicken');
+assert.equal(nextTarget(60000).id, 'buffet'); assert.equal(nextTarget(150000).id, 'earbuds');
 assert.deepEqual(canBuy(22500, 3).map(b => b.id), ['samgyup', 'samgye', 'movie']);
 assert.equal(nextBuy(22500).id, 'chicken');
 assert.equal(canBuy(1000).length, 0);

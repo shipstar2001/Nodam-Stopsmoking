@@ -1,8 +1,8 @@
 import { STAGES, CATS, SOURCES, LIFE_NOTE, stageState, MIN, HOUR, DAY, YEAR, won } from './stages.js';
-import { BUYS, BANDS, BUY_NOTE, canBuy, nextBuy, buyLabel } from './buys.js';
-import { cheerPool, cheerOrder, CHEER_CATS, TONES } from './cheers.js';
+import { BUYS, BANDS, BUY_NOTE, FOODS, canBuy, buyLabel, lastFood, nextTarget } from './buys.js';
+import { cheerPool, pickCheer, CHEER_CATS, TONES } from './cheers.js';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,26 +118,24 @@ function cheerCtx() {
     }
   };
 }
-function buildCheers() {
-  const list = cheerOrder(cheerPool(cheerCtx()), dayKey(Date.now()));
-  const vi = list.findIndex(c => c.cat === 'vow'); // 다짐을 적어 뒀으면 그날 첫 문구는 다짐에서
-  if (vi > 0) list.unshift(list.splice(vi, 1)[0]);
-  return list;
+const buildCheers = () => cheerPool(cheerCtx());
+let cheerSeen = [], cheerCat = '';
+// 무작위로: 최근에 본 15개와 방금 분류는 피해서
+function cheerRandom() {
+  const c = pickCheer(cheerList, cheerSeen, cheerCat);
+  if (!c) return;
+  cheerCur = c.id; cheerCat = c.cat; cheerSeen = [...cheerSeen, c.id].slice(-15);
 }
 function renderCheer() {
   if (!S) return;
   cheerList = buildCheers();
-  let i = cheerList.findIndex(c => c.id === cheerCur); if (i < 0) i = 0;
-  const c = cheerList[i], card = $('#vowCard');
+  if (!cheerList.some(c => c.id === cheerCur)) cheerRandom();
+  const c = cheerList.find(x => x.id === cheerCur), card = $('#vowCard');
   card.hidden = !c; if (!c) return;
-  cheerCur = c.id;
   const hint = !S.reasons.length && !S.note ? '<p class="cheer-hint">끊는 이유를 적어 두면 여기와 알림에 나와요. <a href="#" data-act="tab" data-t="plan">적으러 가기</a></p>' : '';
-  card.innerHTML = '<div class="cheer-top"><span class="lbl">오늘의 응원 · ' + esc(CHEER_CATS[c.cat]) + '</span><span class="cheer-n">' + (i + 1) + ' / ' + cheerList.length + '</span></div><q>' + esc(c.text) + '</q>' + hint + '<div class="cheer-act"><button class="btn small" data-act="cheerNext">다른 말</button><button class="btn small quiet" data-act="cheerAll">모아 보기</button></div>';
+  card.innerHTML = '<div class="cheer-top"><span class="lbl">오늘의 응원 · ' + esc(CHEER_CATS[c.cat]) + '</span></div><q>' + esc(c.text) + '</q>' + hint + '<div class="cheer-act"><button class="btn small" data-act="cheerNext">다른 말</button><button class="btn small quiet" data-act="cheerAll">모아 보기 ' + cheerList.length + '</button></div>';
 }
-function cheerNext() {
-  const i = cheerList.findIndex(c => c.id === cheerCur);
-  cheerCur = (cheerList[(i + 1) % cheerList.length] || {}).id || ''; renderCheer();
-}
+function cheerNext() { cheerRandom(); renderCheer(); }
 let cheerTab = 'all';
 async function readInbox() {
   try { const c = await caches.open('inbox-v1'); const r = await c.match('/__inbox'); return r ? await r.json() : []; } catch (e) { return []; }
@@ -185,10 +183,15 @@ function renderMoney() {
   const d = Math.max(0, el()) / DAY, ds = daily(), s = saved(), R = S.reward;
   const goal = R.price > 0 ? (R.base || 0) + R.price : 0;
   const goalDay = goal && ds > 0 ? goal / ds : 0;
-  let H = Math.max(7, Math.ceil(d * 1.4));
-  if (goalDay && goalDay > d && goalDay < 180) H = Math.max(7, Math.ceil(d * 1.1), Math.ceil(goalDay * 1.12));
-  const W = 320, Ht = 150, l = 6, r = 6, t = 22, b = 22, iw = W - l - r, ih = Ht - t - b;
-  const ymax = Math.max(goal * 1.15, ds * H, 1);
+  // 음식 사다리: 가장 최근에 모은 것 하나(점), 다음 것 하나(점선). 돈이 쌓이면 다음 것으로 바뀌어요.
+  const lf = lastFood(s), nf = nextTarget(s);
+  const nfDay = nf && ds > 0 ? nf.price / ds : 0;
+  // 가로축은 다음 음식 목표에 맞추고, 보상 목표가 가까우면 함께, 멀면 위쪽에 화살표로만 보여 줘요
+  let H = Math.max(7, Math.ceil(d * 1.25), nfDay && nfDay < 365 ? Math.ceil(nfDay * 1.3) : 0);
+  const goalIn = goal > 0 && goalDay > 0 && goalDay <= H * 1.6;
+  if (goalIn) H = Math.max(H, Math.ceil(goalDay * 1.12));
+  const W = 320, Ht = 160, l = 6, r = 6, t = 26, b = 22, iw = W - l - r, ih = Ht - t - b;
+  const ymax = Math.max(goalIn ? goal * 1.15 : 0, ds * H, nf && nfDay < 365 ? nf.price * 1.2 : 0, 1);
   const X = dd => l + dd / H * iw, Y = m => t + (1 - m / ymax) * ih;
   const nowX = X(d), nowY = Y(s);
   let svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="아낀 돈 그래프">';
@@ -196,18 +199,31 @@ function renderMoney() {
   svg += '<path class="area" d="M' + X(0) + ' ' + Y(0) + ' L' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + ' L' + nowX.toFixed(1) + ' ' + (t + ih) + ' Z"/>';
   svg += '<path class="proj" d="M' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + ' L' + X(H).toFixed(1) + ' ' + Y(ds * H).toFixed(1) + '"/>';
   svg += '<path class="line" d="M' + X(0) + ' ' + Y(0) + ' L' + nowX.toFixed(1) + ' ' + nowY.toFixed(1) + '"/>';
-  if (goal) {
+  if (goal && !goalIn) svg += '<text class="goal-t" x="' + l + '" y="12">' + esc('↑ ' + (R.name || '보상') + ' ' + won(goal - (R.base || 0)) + (ds > 0 && goalDay > d ? ' · 약 ' + Math.ceil(goalDay - d) + '일 뒤' : '')) + '</text>';
+  if (goal && goalIn) {
     const gy = Y(goal).toFixed(1);
     svg += '<line class="goal" x1="' + l + '" y1="' + gy + '" x2="' + (W - r) + '" y2="' + gy + '"/>';
     svg += '<text class="goal-t" x="' + l + '" y="' + (gy - 6) + '">' + esc((R.name || '보상') + ' ' + won(goal - (R.base || 0))) + '</text>';
+  }
+  if (nf && Y(nf.price) > t - 4) {
+    const fy = Y(nf.price), near = goal && Math.abs(Y(goal) - fy) < 16;
+    svg += '<line class="food" x1="' + l + '" y1="' + fy.toFixed(1) + '" x2="' + (W - r) + '" y2="' + fy.toFixed(1) + '"/>';
+    svg += '<text class="food-t" x="' + (W - r) + '" y="' + (near && fy > Y(goal) ? fy + 14 : fy - 6).toFixed(1) + '" text-anchor="end">다음 · ' + esc(nf.name + ' ' + won(nf.price)) + '</text>';
+  }
+  if (lf && ds > 0) {
+    const ld = Math.min(d, lf.price / ds), lx = X(ld), ly = Y(lf.price);
+    svg += '<circle class="food-dot" cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="4.5"/>';
+    // 선 아래 오른쪽이 비어 있으면 거기에, 바닥에 닿으면 위에
+    const below = ly + 18 < t + ih - 2;
+    svg += '<text class="food-done" x="' + (lx + (below ? 6 : 8)).toFixed(1) + '" y="' + (below ? ly + 17 : ly - 8).toFixed(1) + '">✓ ' + esc(lf.name) + '</text>';
   }
   svg += '<circle class="now-dot" cx="' + nowX.toFixed(1) + '" cy="' + nowY.toFixed(1) + '" r="6"/>';
   svg += '<text x="' + l + '" y="' + (Ht - 4) + '">시작</text>';
   if (nowX > 60 && nowX < W - 60) svg += '<text x="' + nowX.toFixed(1) + '" y="' + (Ht - 4) + '" text-anchor="middle">오늘</text>';
   svg += '<text x="' + (W - r) + '" y="' + (Ht - 4) + '" text-anchor="end">' + H + '일째</text></svg>';
-  const cb = canBuy(s, 3), nb = nextBuy(s);
+  const cb = canBuy(s, 3), nb = nf;
   let eqHtml = '<p class="buy-h">지금 이 돈이면</p><div class="eq">' + (cb.length ? cb.map(b => '<span>' + esc(buyLabel(b)) + '</span>').join('') : '<span>첫 간식값을 모으는 중</span>') + '</div>';
-  if (nb) eqHtml += '<div class="buy-next"><div class="buy-next-t"><span>다음 · <b>' + esc(nb.name) + '</b></span><span>' + esc(won(nb.price - s)) + ' 더' + (ds > 0 ? ' · 약 ' + Math.ceil((nb.price - s) / ds) + '일' : '') + '</span></div><div class="bar"><i style="width:' + Math.round(Math.min(1, s / nb.price) * 100) + '%"></i></div></div>';
+  if (nb) eqHtml += '<div class="buy-next"><div class="buy-next-t"><span>다음 목표 · <b>' + esc(nb.name) + '</b></span><span>' + esc(won(nb.price - s)) + ' 더' + (ds > 0 ? ' · 약 ' + Math.ceil((nb.price - s) / ds) + '일' : '') + '</span></div><div class="bar"><i style="width:' + Math.round(Math.min(1, s / nb.price) * 100) + '%"></i></div></div>';
   eqHtml += '<button class="btn small wide-s" data-act="buys">금액별로 살 수 있는 것 보기</button>';
   let goalLine = '';
   if (R.price > 0) {
@@ -217,6 +233,14 @@ function renderMoney() {
       : '<p class="cap">' + esc((R.name || '보상') + '까지 ' + pct + '% · 이대로면 약 ' + Math.ceil((R.price - got) / Math.max(1, ds)) + '일 뒤') + '</p>';
   } else goalLine = '<p class="cap">보상 목표를 정하면 그래프에 목표선이 생겨요. <a href="#" data-act="tab" data-t="plan">정하기</a></p>';
   $('#moneyCard').innerHTML = '<h2>아낀 돈<small>하루 ' + esc(won(ds)) + '씩</small></h2><p class="money-big">' + esc(won(s)) + '</p><p class="money-sub">이대로면 1년에 ' + esc(won(ds * 365)) + '</p>' + svg + goalLine + eqHtml;
+}
+// 새 음식 값이 모이면 알려 주고 다음 목표로 넘어가요
+function checkFood() {
+  const lf = lastFood(saved()), seen = FOODS.findIndex(b => b.id === S.foodSeen), now = lf ? FOODS.indexOf(lf) : -1;
+  if (now === seen) return;
+  const first = S.foodSeen === undefined;
+  S.foodSeen = lf ? lf.id : ''; save();
+  if (!first && now > seen) { const nx = nextTarget(saved()); toast(lf.name + ' 살 돈이 모였어요' + (nx ? ' · 다음 목표: ' + nx.name : '')); }
 }
 function renderBuys() {
   const s = saved(), ds = daily(), R = S.reward;
@@ -407,7 +431,7 @@ function show() {
   $('#loading').hidden = true;
   const has = !!(S && S.quitAt);
   $('#setup').hidden = has; $('#app').hidden = !has; $('#nav').hidden = !has; $('#gear').hidden = !has;
-  if (has) { renderAll(); setTab(['home', 'body', 'plan', 'log', 'guide'].includes(tab) ? tab : 'home'); checkSeen(); checkReward(); }
+  if (has) { renderAll(); setTab(['home', 'body', 'plan', 'log', 'guide'].includes(tab) ? tab : 'home'); checkSeen(); checkReward(); checkFood(); }
   else if (!$('#s_quit').value) $('#s_quit').value = toLocalInput(Date.now());
 }
 
@@ -659,9 +683,9 @@ let tk = 0;
 setInterval(() => {
   if (!S || !S.quitAt || $('#app').hidden) return;
   renderClock();
-  if (++tk % 30 === 0) { renderStats(); renderStrip(); renderRings(); renderTiles(); renderRewardProg(); renderPledgeStatus(); if (tab === 'home') renderMoney(); if (tab === 'body' && $('#stageSheet').hidden) renderBody(); checkSeen(); checkReward(); }
+  if (++tk % 30 === 0) { renderStats(); renderStrip(); renderRings(); renderTiles(); renderRewardProg(); renderPledgeStatus(); if (tab === 'home') renderMoney(); if (tab === 'body' && $('#stageSheet').hidden) renderBody(); checkSeen(); checkReward(); checkFood(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.quitAt) { renderAll(); checkSeen(); checkReward(); syncOnOpen(); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { }); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.quitAt) { cheerCur = ''; renderAll(); checkSeen(); checkReward(); checkFood(); syncOnOpen(); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { }); } });
 window.addEventListener('online', () => { if (ls.get('quit-push-dirty')) syncPush(); });
 
 /* ---------- 시작 ---------- */

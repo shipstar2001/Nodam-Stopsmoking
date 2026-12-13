@@ -221,6 +221,11 @@ input.sw:checked::after{transform:translateX(20px);width:26px;height:26px;border
 .chart .proj{fill:none;stroke:var(--g);stroke-width:2;stroke-dasharray:4 5;opacity:.6}
 .chart .goal{stroke:var(--c);stroke-width:1.5;stroke-dasharray:3 4}
 .chart .goal-t{fill:var(--c);font-weight:700}
+.chart .food{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:2 4;opacity:.45}
+.chart .food-t{fill:var(--ink);font-weight:700}
+.chart .food-dot{fill:var(--card);stroke:var(--g);stroke-width:2.5}
+.chart .food-done{fill:var(--g);font-weight:700}
+.chart .goal-t,.chart .food-t,.chart .food-done{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .chart .now-dot{fill:var(--g);stroke:var(--card);stroke-width:3}
 .chart .axis{stroke:var(--line);stroke-width:1}
 .chart .bar-ok{fill:var(--g)}.chart .bar-bad{fill:var(--c)}.chart .bar-0{fill:var(--soft)}

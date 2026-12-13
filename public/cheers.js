@@ -136,28 +136,16 @@ export function cheerPool(ctx) {
   return out;
 }
 
-const seedOf = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-// 시드로 섞되 같은 분류가 연달아 나오지 않게 번갈아 늘어놓기
-export function cheerOrder(pool, seed) {
-  const groups = {};
-  for (const c of pool) (groups[c.cat] = groups[c.cat] || []).push(c);
-  const shuf = (arr, s) => arr.map((x, i) => [seedOf(s + ':' + x.id + i), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const cats = shuf(Object.keys(groups).map(k => ({ id: k })), seed).map(x => x.id);
-  const lists = cats.map(k => shuf(groups[k], seed + k));
-  const out = [];
-  for (let i = 0; out.length < pool.length; i++) for (const l of lists) if (l[i]) out.push(l[i]);
-  return out;
-}
-
-// 알림 한 개 고르기: 최근에 보낸 것은 빼고, 지난번과 다른 분류 먼저
-export function pickCheer(pool, recent = [], seed = 0, lastCat = '') {
+// 무작위로 하나 고르기: 최근에 보낸(본) 것은 빼고, 지난번과 다른 분류에서
+export function pickCheer(pool, recent = [], lastCat = '', rand = Math.random) {
   if (!pool.length) return null;
   const fresh = pool.filter(c => !recent.includes(c.id));
   let cand = fresh.length ? fresh : pool;
-  const cats = [...new Set(cand.map(c => c.cat))].filter(c => c !== lastCat);
-  const cat = cats.length ? cats[Math.abs(seed) % cats.length] : cand[0].cat;
+  const cats = [...new Set(cand.map(c => c.cat))];
+  const others = cats.filter(c => c !== lastCat);
+  const cat = (others.length ? others : cats)[Math.floor(rand() * (others.length || cats.length))];
   cand = cand.filter(c => c.cat === cat);
-  return cand[Math.abs(seedOf(String(seed))) % cand.length];
+  return cand[Math.floor(rand() * cand.length)];
 }
 
 export const cheerTitle = (c, day) => ({ money: '아낀 돈', body: '몸이 회복 중이에요', time: `금연 ${day}일째`, vow: '나와의 약속', cope: '버티는 요령', cheer: `금연 ${day}일째` }[c.cat] || '금연');

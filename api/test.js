@@ -12,7 +12,7 @@ export async function POST(request) {
   if (!sub) return json({ error: '등록되지 않은 기기예요' }, 404);
   try {
     // 누를 때마다 다른 응원 문구가 와요
-    const now = Date.now(), c = pickCheer(cheersFor(sub, now), [], now);
+    const now = Date.now(), c = pickCheer(cheersFor(sub, now), Array.isArray(sub.cheerRecent) ? sub.cheerRecent.slice(-10) : []);
     await send(sub.subscription, { tag: 'test', title: '알림이 잘 와요', body: c ? c.text : '오늘도 0개비. 피우고 싶으면 앱을 열어요.', url: '/' });
     return json({ ok: true });
   } catch (e) {

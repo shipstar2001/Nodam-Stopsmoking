@@ -71,13 +71,13 @@ export function plan(sub, now) {
     const due = MS.filter(x => x.at <= e && x.at > (Number(sub.lastAt) || 0));
     if (due.length) {
       const x = due[due.length - 1]; // 여러 개가 밀렸으면 가장 최근 것 하나만
-      const gen = pickCheer(cheersFor(sub, now, 'cheer'), [], seedOf(x.at));
+      const gen = pickCheer(cheersFor(sub, now, 'cheer'));
       const body = x.day ? `${x.body ? x.body + '. ' : ''}${m.line}` : `${x.body}.${gen ? ' ' + gen.text : ''}`;
       out.push({ tag: 'milestone', title: x.title, body, patch: { lastAt: x.at } });
     }
   }
 
-  // 2) 매일 체크인 + 응원: 내 기록으로 만든 문구 중 최근에 안 보낸 것, 지난번과 다른 분류로
+  // 2) 매일 체크인 + 응원: 내 기록으로 만든 문구 중 무작위로(최근 40개와 지난번 분류는 피해서)
   const hours = cheerHours(p);
   if (hours.includes(lp.hour)) {
     const main = lp.hour === hours[0];
@@ -85,7 +85,7 @@ export function plan(sub, now) {
     const already = sentMap.includes(lp.hour) || (main && sub.lastDaily === lp.date);
     if (!already) {
       const recent = Array.isArray(sub.cheerRecent) ? sub.cheerRecent : [];
-      const c = pickCheer(cheersFor(sub, now), recent, seedOf(lp.date + ':' + lp.hour), sub.lastCheerCat || '');
+      const c = pickCheer(cheersFor(sub, now), recent, sub.lastCheerCat || '');
       if (c) {
         const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-40), lastCheerCat: c.cat };
         if (main) patch.lastDaily = lp.date;
