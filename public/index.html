@@ -49,6 +49,7 @@
         <p class="secs" id="secs"></p>
       </div>
       <div class="stats" id="stats"></div></div>
+      <div class="card check-card" id="checkCard"></div>
       <div class="card"><h2>한눈에</h2><div class="rings" id="rings"></div></div>
       <button class="sos" data-act="sos">지금 피우고 싶어요</button>
       <div class="card" id="moneyCard"></div>
@@ -72,24 +73,20 @@
     <!-- 다짐 -->
     <div class="view" data-view="plan" hidden>
       <div class="card">
-        <h2>끊는 이유<small>SOS·알림에 나와요</small></h2>
+        <h2>끊는 이유</h2>
         <ol class="list" id="reasons"></ol>
         <form class="addrow" id="reasonForm"><input id="reasonIn" placeholder="이유 적기" maxlength="60" aria-label="끊는 이유"><button class="btn" type="submit">추가</button></form>
         <div class="chips" id="reasonSug"></div>
       </div>
       <div class="card">
-        <h2>흔들릴 때의 나에게<small>SOS·알림에 나와요</small></h2>
+        <h2>흔들릴 때의 나에게</h2>
         <textarea id="noteIn" class="note-in" rows="3" maxlength="120" placeholder="예: 3분만 참으면 지나가. 지금까지 버틴 거 아깝잖아."></textarea>
       </div>
       <div class="card">
-        <h2>보상<small id="rwSmall"></small></h2>
-        <div class="two">
-          <input id="rwName" maxlength="30" placeholder="살 것" aria-label="살 것">
-          <span class="unit"><input type="number" id="rwPrice" min="0" step="1000" inputmode="numeric" placeholder="가격" aria-label="가격"><em>원</em></span>
-        </div>
-        <div class="bar"><i id="rwBar" style="width:0%"></i></div>
-        <p class="cap" id="rwText"></p>
-        <div id="rwAct"></div>
+        <h2>보상 사다리</h2>
+        <div class="pot"><span>보상 통장</span><b id="potAmt">0원</b></div>
+        <label class="row-sw"><span>아낀 돈 중 통장으로</span><select id="ladRatio" class="mini"><option value="0.3">30%</option><option value="0.5">50%</option><option value="0.7">70%</option><option value="1">100%</option></select></label>
+        <ol class="ladder" id="ladder"></ol>
         <ul class="done-list" id="rwDone"></ul>
       </div>
       <div class="card">
@@ -102,7 +99,7 @@
         <div id="plStatus"></div>
       </div>
       <details class="plans">
-        <summary>상황별 행동 정하기<small class="sum-sub">SOS·알림에 나와요</small></summary>
+        <summary>상황별 행동 정하기</summary>
         <div id="plans"></div>
       </details>
     </div>
@@ -111,12 +108,17 @@
     <div class="view" data-view="log" hidden>
       <div class="card">
         <p class="headline" id="headline"></p>
+        <div id="drop"></div>
+      </div>
+      <div class="card" id="pat">
+        <h2>자주 흔들리는 상황</h2>
+        <ol class="top3" id="patT"></ol>
+        <h2 class="mt">요일 · 시간</h2>
+        <div id="patH"></div>
         <p class="cap" id="insight"></p>
       </div>
-      <div class="card pat" id="pat">
-        <div><h3>상황</h3><div id="patT"></div></div>
-        <div><h3>시간</h3><div class="vb" id="patH"></div></div>
-      </div>
+      <div class="card" id="calCard"></div>
+      <div class="card"><h2>배지<small id="badgeN"></small></h2><ul class="badges" id="badges"></ul></div>
       <div class="card" id="logCard"><ul class="log" id="log"></ul></div>
       <details>
         <summary>직접 기록하기</summary>
@@ -130,7 +132,7 @@
     <!-- 가이드 -->
     <div class="view" data-view="guide" hidden>
       <div class="card">
-        <h2>할 일<small>위에 있을수록 효과가 커요</small></h2>
+        <h2>할 일</h2>
         <ul class="todo" id="todo"></ul>
       </div>
       <div class="card">
@@ -224,11 +226,10 @@
     <button class="btn pri wide" id="nToggle" data-act="notifyToggle">알림 켜기</button>
     <div id="nPrefs" hidden>
       <label class="row-sw"><span>회복 단계·기념일</span><input type="checkbox" class="sw" id="n_ms"></label>
-      <label class="row-sw"><span>매일 체크인</span><select id="n_daily" class="mini"><option value="-1">끔</option><option value="8">오전 8시</option><option value="12">낮 12시</option><option value="18">저녁 6시</option><option value="21">밤 9시</option><option value="22">밤 10시</option></select></label>
-      <label class="row-sw"><span>하루 응원 횟수<small>체크인 시각 + 낮 12시 + 오전 9시</small></span><select id="n_cheers" class="mini"><option value="1">1번</option><option value="2">2번</option><option value="3">3번</option></select></label>
+      <label class="row-sw"><span>응원 알림<small>오전 11시 · 오후 5시 · 밤 11시</small></span><input type="checkbox" class="sw" id="n_cheer"></label>
       <label class="row-sw"><span>응원 말투</span><select id="n_tone" class="mini"><option value="mix">섞어서</option><option value="warm">다정하게</option><option value="firm">단호하게</option><option value="fun">가볍게</option></select></label>
       <label class="row-sw"><span>흔들리는 시간 미리 알림<small id="n_riskInfo"></small></span><input type="checkbox" class="sw" id="n_risk"></label>
-      <label class="row-sw"><span>보상 목표 절반·달성</span><input type="checkbox" class="sw" id="n_reward"></label>
+      <label class="row-sw"><span>보상 절반·받을 때</span><input type="checkbox" class="sw" id="n_reward"></label>
       <label class="row-sw"><span>안부 알림<small>앱을 이틀 넘게 안 열었을 때</small></span><input type="checkbox" class="sw" id="n_nudge"></label>
       <label class="row-sw"><span>알림에 내 다짐 넣기<small>이유·남긴 말·보상·서약이 알림 서버에 저장돼요</small></span><input type="checkbox" class="sw" id="n_vows"></label>
       <button class="btn wide" data-act="notifyTest">테스트 알림 보내기</button>
@@ -245,7 +246,7 @@
 
 <div class="ov" id="importSheet" hidden role="dialog" aria-modal="true" aria-labelledby="imT"><div class="ov-in">
   <div class="ov-top"><h2 id="imT">기록 가져오기</h2><button class="btn small quiet" data-act="close" data-ov="#importSheet">닫기</button></div>
-  <p class="cap">백업 파일을 고르거나, 백업 내용을 그대로 붙여 넣으세요. 지금 기록은 덮어써져요.</p>
+  <p class="cap">지금 기록은 덮어써져요.</p>
   <label class="btn wide filebtn">파일 고르기<input type="file" id="imFile" accept="application/json,.json,.txt" hidden></label>
   <textarea id="imText" rows="6" placeholder='{"app":"quit-plan", ...}' aria-label="백업 내용"></textarea>
   <button class="btn pri wide" data-act="doImport">가져오기</button>

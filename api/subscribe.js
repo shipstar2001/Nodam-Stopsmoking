@@ -13,7 +13,10 @@ function cleanVows(v) {
   return {
     reasons: Array.isArray(v.reasons) ? v.reasons.map(r => str(r, 60)).filter(Boolean).slice(0, 5) : [],
     note: str(v.note, 120),
-    reward: v.reward && num(v.reward.price) > 0 ? { name: str(v.reward.name, 30), price: num(v.reward.price), base: num(v.reward.base) } : null,
+    reward: v.reward && num(v.reward.price) > 0 ? {
+      id: str(v.reward.id, 8), label: str(v.reward.label, 8), name: str(v.reward.name, 30), price: num(v.reward.price),
+      base: num(v.reward.base), ratio: Math.min(1, Math.max(0, num(v.reward.ratio))), spent: num(v.reward.spent), days: Math.min(3650, num(v.reward.days))
+    } : null,
     pledge: v.pledge && num(v.pledge.amount) > 0 ? { amount: num(v.pledge.amount), until: num(v.pledge.until), broken: !!v.pledge.broken } : null,
     riskPlan: str(v.riskPlan, 40)
   };
@@ -49,7 +52,8 @@ export async function POST(request) {
       nudge: prefs.nudge !== false,
       vows: prefs.vows !== false,
       tone: ['mix', 'warm', 'firm', 'fun'].includes(prefs.tone) ? prefs.tone : 'mix',
-      cheers: [1, 2, 3].includes(prefs.cheers) ? prefs.cheers : 1
+      cheers: [1, 2, 3].includes(prefs.cheers) ? prefs.cheers : 1,
+      cheersOn: prefs.cheersOn !== false
     },
     vows: prefs.vows !== false ? cleanVows(b.vows) : null,
     // 금연 시작 시각이 바뀌면(다시 시작) 지난 단계는 건너뛰고 앞으로 올 단계부터 알려요.
@@ -61,6 +65,7 @@ export async function POST(request) {
     lastCheerCat: prev ? prev.lastCheerCat || '' : '',
     lastReward: prev ? prev.lastReward || null : null,
     lastOpen,
+    checkedDay: /^\d{4}-\d{2}-\d{2}$/.test(String(b.checkedDay || '')) ? String(b.checkedDay) : (prev ? prev.checkedDay || '' : ''),
     lastNudge: prev ? prev.lastNudge || 0 : 0,
     nudgeFor: prev ? prev.nudgeFor || 0 : 0,
     nudgeCount: prev ? prev.nudgeCount || 0 : 0,

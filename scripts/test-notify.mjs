@@ -33,12 +33,13 @@ const late = only(plan(sub, quitAt + 15 * DAY), 'milestone');
 assert.equal(late.length, 1);
 assert.equal(late[0].title, '금연 14일 달성');
 
-// 5) 매일 체크인: 21시대 한 번, 제목에 아낀 돈
-const nine = Date.UTC(2026, 11, 12, 12, 10); // 12/12 21:10 KST
-assert.deepEqual(localParts(nine, 'Asia/Seoul'), { date: '2026-12-12', hour: 21 });
+// 5) 하루 마무리 알림: 23시대 한 번, 제목에 아낀 돈, 체크 안 했으면 알려 줌
+const nine = Date.UTC(2026, 11, 12, 14, 10); // 12/12 23:10 KST
+assert.deepEqual(localParts(nine, 'Asia/Seoul'), { date: '2026-12-12', hour: 23 });
 const dly = only(plan({ ...sub, lastAt: lastPassed(nine - quitAt), lastOpen: nine }, nine), 'daily')[0];
-assert.match(dly.title, /^금연 2일째 · [\d,]+원 아낌$/);
-assert.ok(dly.body.length > 5);
+assert.match(dly.title, /^비흡연자 2일째 · [\d,]+원 아낌$/);
+assert.match(dly.body, /^오늘 체크 아직이에요/);
+assert.doesNotMatch(only(plan({ ...sub, checkedDay: '2026-12-12', lastAt: lastPassed(nine - quitAt), lastOpen: nine }, nine), 'daily')[0].body, /체크 아직/);
 assert.equal(only(plan({ ...sub, lastDaily: '2026-12-12', lastOpen: nine }, nine), 'daily').length, 0);
 // 날마다 문구가 바뀜(일주일 중 3가지 이상)
 const bodies = new Set();
@@ -54,9 +55,18 @@ assert.match(h.title, /절반/);
 assert.equal(only(plan({ ...sub, lastOpen: half, lastReward: h.patch.lastReward }, half), 'reward').length, 0);
 const full = quitAt + 9 * DAY; // 45개비 = 10,125원
 const f = only(plan({ ...sub, lastOpen: full, lastReward: h.patch.lastReward }, full), 'reward')[0];
-assert.match(f.title, /달성: 러닝화/);
+assert.match(f.title, /보상 받을 때예요: 러닝화/);
 // 새 보상(base가 바뀜)은 처음부터
 assert.equal(only(plan({ ...sub, vows: { ...vows, reward: { name: '책', price: 20000, base: 10125 } }, lastOpen: full, lastReward: f.patch.lastReward }, full), 'reward').length, 0);
+
+// 6-2) 보상 사다리: 통장(50%)이 차도 날짜(7일) 전에는 '받을 때'가 아님
+const lad = { id: 'w1', label: '1주', name: '김밥', price: 3000, ratio: 0.5, spent: 0, days: 7 };
+const ls = { ...sub, vows: { ...vows, reward: lad } };
+assert.equal(rewardState(ls, 6 * DAY).stage, 50);   // 통장 3,375원 ≥ 3,000원이지만 6일째
+assert.equal(rewardState(ls, 7.1 * DAY).stage, 100);
+const lf = only(plan({ ...ls, lastOpen: quitAt + 7.1 * DAY, lastReward: { id: rewardState(ls, 6 * DAY).id, stage: 50 } }, quitAt + 7.1 * DAY), 'reward')[0];
+assert.match(lf.title, /^1주 보상 받을 때예요: 김밥$/);
+assert.equal(rewardState({ ...ls, vows: { ...vows, reward: { ...lad, spent: 2000 } } }, 7.1 * DAY).stage, 50); // 이미 쓴 돈은 빼고(1,994원)
 
 // 7) 흔들리는 시간: 계획 문구 포함
 const four = Date.UTC(2026, 11, 12, 7, 20); // 16:20 KST
@@ -67,7 +77,7 @@ assert.equal(only(plan({ ...sub, lastOpen: four, prefs: { ...sub.prefs, riskHour
 // 8) 안부: 이틀 안 열면 낮에만, 이틀 간격, 최대 3번, 다시 열면 초기화
 const opened = Date.UTC(2026, 11, 13, 3, 0); // 12:00 KST
 const noon3 = opened + 2 * DAY + HOUR;       // 이틀 뒤 13:00
-let s2 = { ...sub, lastOpen: opened, lastDaily: 'x', lastRisk: 'x', lastAt: lastPassed(noon3 - quitAt), lastReward: { id: '러닝화|10000|0', stage: 100 } };
+let s2 = { ...sub, lastOpen: opened, lastDaily: 'x', lastRisk: 'x', lastAt: lastPassed(noon3 - quitAt), lastReward: { id: '|러닝화|10000|' + quitAt, stage: 100 } };
 assert.equal(only(plan(s2, opened + DAY), 'nudge').length, 0, '하루는 아직');
 const n1 = only(plan(s2, noon3), 'nudge')[0];
 assert.equal(n1.title, '잘 지내고 있어요?');
@@ -89,22 +99,23 @@ for (let i = 0; i < 7; i++) { const t = nine + i * DAY; const b = only(plan({ ..
 assert.equal(plan({ ...sub, lastOpen: quitAt + 30 * DAY, prefs: { milestones: false, dailyHour: -1, risk: false, reward: false, nudge: false } }, quitAt + 30 * DAY).length, 0);
 assert.equal(plan(sub, quitAt - HOUR).length, 0);
 
-// 11) 응원 알림: 하루 3번(21시·12시·9시), 같은 시각엔 한 번만, 최근 문구는 반복 안 함, 분류가 연달아 같지 않음
-let s3 = { ...sub, prefs: { ...sub.prefs, cheers: 3 }, lastAt: 1e15, lastRisk: 'x', lastReward: { id: '러닝화|10000|0', stage: 100 } };
+// 11) 응원 알림: 하루 3번(23시·11시·17시), 같은 시각엔 한 번만, 최근 문구는 반복 안 함, 분류가 연달아 같지 않음
+let s3 = { ...sub, prefs: { ...sub.prefs, cheers: 3 }, lastAt: 1e15, lastRisk: 'x', lastReward: { id: '|러닝화|10000|' + quitAt, stage: 100 } };
 const slots = [], seen = [];
-for (let d = 0; d < 14; d++) for (const h of [9, 12, 21]) {
+for (let d = 0; d < 14; d++) for (const h of [11, 17, 23]) {
   const t = Date.UTC(2026, 11, 14 + d, h - 9, 5);
   s3.lastOpen = t;
   const it = plan(s3, t).filter(x => x.tag === 'daily' || x.tag === 'cheer');
   assert.equal(it.length, 1, `slot ${d} ${h}`);
-  assert.equal(it[0].tag, h === 21 ? 'daily' : 'cheer');
+  assert.equal(it[0].tag, h === 23 ? 'daily' : 'cheer');
   s3 = { ...s3, ...it[0].patch };
   assert.equal(plan(s3, t + 20 * MIN).filter(x => x.tag === 'daily' || x.tag === 'cheer').length, 0, '같은 시각 두 번 안 보냄');
   slots.push(it[0]); seen.push(s3.cheerRecent.at(-1));
 }
 assert.equal(new Set(seen.slice(-40)).size, Math.min(40, seen.length), '최근 40개 안에 반복 없음');
 for (let i = 1; i < slots.length; i++) assert.notEqual(s3.cheerRecent && slots[i].patch.lastCheerCat, slots[i - 1].patch.lastCheerCat, '분류 연속');
-assert.equal(plan({ ...s3, prefs: { ...s3.prefs, cheers: 1 } }, Date.UTC(2026, 11, 30, 3, 5)).filter(x => x.tag === 'cheer').length, 0, '1번이면 낮 응원 없음');
+assert.equal(plan({ ...s3, prefs: { ...s3.prefs, cheersOn: false } }, Date.UTC(2026, 11, 30, 2, 5)).filter(x => x.tag === 'cheer' || x.tag === 'daily').length, 0, '응원 끄면 없음');
+assert.equal(plan({ ...s3, lastCheer: null }, Date.UTC(2026, 11, 30, 0, 5)).filter(x => x.tag === 'cheer').length, 0, '9시엔 없음');
 
 // 12) 말투 거르기, 조사, 금액별 목록
 const ctx = { e: 20 * DAY, perDay: 5, price: 4500, perPack: 20, vows, now: quitAt + 20 * DAY };

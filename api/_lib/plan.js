@@ -1,6 +1,7 @@
 // 언제 어떤 알림을 보낼지 정하는 순수 함수. 네트워크나 저장소를 건드리지 않아 테스트하기 쉬워요.
 import { milestones, STAGES, DAY, won, savedAt, equivText } from '../../public/stages.js';
 import { cheerPool, pickCheer, cheerTitle } from '../../public/cheers.js';
+import { rewardProgress } from '../../public/ladder.js';
 
 const MS = milestones();
 
@@ -29,14 +30,13 @@ export function money(sub, e) {
 }
 const dailySave = sub => (Number(sub.perDay) || 0) * (Number(sub.price) || 0) / (Number(sub.perPack) || 20);
 
+// 다음 보상(보상 사다리의 다음 단계) 진행: 절반, 받을 수 있음(날짜와 통장 둘 다)
 export function rewardState(sub, e) {
   const r = sub.vows && sub.vows.reward;
-  if (!r || !(Number(r.price) > 0)) return null;
-  const got = money(sub, e).money - (Number(r.base) || 0);
-  const pct = Math.max(0, Math.min(100, Math.floor(got / r.price * 100)));
-  const stage = got >= r.price ? 100 : got >= r.price / 2 ? 50 : 0;
-  const days = Math.max(0, Math.ceil((r.price - got) / Math.max(1, dailySave(sub))));
-  return { id: `${r.name}|${r.price}|${r.base || 0}`, name: r.name || '보상', price: Number(r.price), pct, stage, days };
+  const g = rewardProgress(r, money(sub, e).money, e, dailySave(sub));
+  if (!g) return null;
+  const stage = g.ready ? 100 : g.half ? 50 : 0;
+  return { id: `${r.id || ''}|${r.name}|${r.price}|${sub.quitAt}`, name: g.name, label: g.label, price: g.price, pct: g.pct, stage, days: g.daysLeft };
 }
 
 // 이 구독자의 기록으로 만든 응원 문구들
@@ -45,13 +45,11 @@ export function cheersFor(sub, now, catOnly) {
   const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now });
   return catOnly ? pool.filter(c => c.cat === catOnly) : pool;
 }
-// 매일 체크인 시각 + 하루 응원 횟수(1~3)에 따라 더 보내는 시각
-const EXTRA = [12, 9, 18, 15];
+// 응원 알림은 밤 11시(하루 마무리), 오전 11시, 오후 5시로 고정. 첫 번째가 하루 요약 알림이에요.
+export const CHEER_HOURS = [23, 11, 17];
 export function cheerHours(p) {
-  const dh = Number(p.dailyHour);
-  if (!Number.isInteger(dh) || dh < 0) return [];
-  const n = Math.min(3, Math.max(1, Number(p.cheers) || 1));
-  return [dh, ...EXTRA.filter(h => h !== dh).slice(0, n - 1)];
+  const on = p.cheersOn !== undefined ? p.cheersOn !== false : Number(p.dailyHour) !== -1;
+  return on ? CHEER_HOURS : [];
 }
 
 // 반환: [{ tag, title, body, patch }] — 보내는 데 성공한 것만 patch를 저장하세요.
@@ -89,7 +87,8 @@ export function plan(sub, now) {
       if (c) {
         const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-40), lastCheerCat: c.cat };
         if (main) patch.lastDaily = lp.date;
-        out.push({ tag: main ? 'daily' : 'cheer', title: main ? `금연 ${day}일째 · ${won(m.money)} 아낌` : cheerTitle(c, day), body: c.text, patch });
+        const unchecked = main && sub.checkedDay !== lp.date ? '오늘 체크 아직이에요. ' : '';
+        out.push({ tag: main ? 'daily' : 'cheer', title: main ? `비흡연자 ${day}일째 · ${won(m.money)} 아낌` : cheerTitle(c, day), body: unchecked + c.text, patch });
       }
     }
   }
@@ -100,8 +99,8 @@ export function plan(sub, now) {
     const prev = sub.lastReward && sub.lastReward.id === rs.id ? Number(sub.lastReward.stage) || 0 : 0;
     if (rs.stage > prev) {
       out.push(rs.stage === 100
-        ? { tag: 'reward', title: `보상 목표 달성: ${rs.name}`, body: `담배 대신 모은 ${won(rs.price)}이에요. 약속대로 사고, 앱에서 '샀어요'를 눌러 다음 보상을 정해요.`, patch: { lastReward: { id: rs.id, stage: 100 } } }
-        : { tag: 'reward', title: `${rs.name}까지 절반 왔어요`, body: `${won(rs.price / 2)} 넘게 모였어요. 이대로면 약 ${rs.days}일 뒤에 살 수 있어요.`, patch: { lastReward: { id: rs.id, stage: 50 } } });
+        ? { tag: 'reward', title: `${rs.label ? rs.label + ' ' : ''}보상 받을 때예요: ${rs.name}`, body: `보상 통장에 ${won(rs.price)}이 모였어요. 약속대로 사고, 앱에서 '샀어요'를 누르면 다음 단계가 시작돼요.`, patch: { lastReward: { id: rs.id, stage: 100 } } }
+        : { tag: 'reward', title: `${rs.name}까지 절반 왔어요`, body: `보상 통장에 ${won(rs.price / 2)} 넘게 모였어요. 이대로면 약 ${rs.days}일 뒤에 받을 수 있어요.`, patch: { lastReward: { id: rs.id, stage: 50 } } });
     }
   }
 
@@ -122,7 +121,7 @@ export function plan(sub, now) {
       const away = Math.floor((now - lo) / DAY);
       const v = p.vows !== false ? (sub.vows || {}) : {};
       const pool = [
-        `${away}일째 소식이 없어요. 오늘로 금연 ${day}일째, ${won(m.money)}을 아꼈어요.`,
+        `${away}일째 소식이 없어요. 오늘로 비흡연자 ${day}일째, ${won(m.money)}을 아꼈어요.`,
         `혹시 피웠어도 괜찮아요. 앱을 열고 다시 0부터 시작하면 돼요.`,
         ...(v.note ? [`예전의 내가 남긴 말: '${v.note}'`] : []),
         ...((v.reasons || []).slice(0, 2).map(r => `'${r}' 기억하죠? 잠깐 들러서 확인해요.`))

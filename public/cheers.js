@@ -2,6 +2,7 @@
 // 외부 AI를 부르지 않고, 내 기록(날짜·아낀 돈·회복 단계·다짐)을 틀에 끼워 문구를 만들어요.
 import { STAGES, DAY, HOUR, won, savedAt } from './stages.js';
 import { BUYS, canBuy, nextBuy, buyLabel } from './buys.js';
+import { rewardProgress } from './ladder.js';
 
 export const CHEER_CATS = { money: '아낀 돈', body: '몸의 회복', time: '쌓인 시간', vow: '나의 다짐', cope: '버티는 요령', cheer: '응원' };
 export const TONES = { mix: '섞어서', warm: '다정하게', firm: '단호하게', fun: '가볍게' };
@@ -21,6 +22,9 @@ const GENERIC = [
   ['w5', 'warm', '오늘 버틴 만큼 내일은 조금 더 쉬워져요.'],
   ['w6', 'warm', '스스로에게 고맙다고 한 번 말해 줘요. 정말 잘하고 있어요.'],
   ['w7', 'warm', '완벽하지 않아도 괜찮아요. 오늘 한 개비만 안 피우면 돼요.'],
+  ['i1', 'warm', '나는 담배를 참는 사람이 아니라, 피우지 않는 사람이에요.'],
+  ['i2', 'firm', '비흡연자는 "한 대만"을 고민하지 않아요. 그냥 안 피워요.'],
+  ['i3', 'fun', '"담배 피우세요?" "아뇨, 안 피워요." 연습해 둬요.'],
   ['f1', 'firm', '한 개비는 한 개비로 끝나지 않아요. 오늘도 0개비.'],
   ['f2', 'firm', '담배는 스트레스를 풀어 주지 않아요. 금단을 잠깐 멈춰 줄 뿐이에요.'],
   ['f3', 'firm', '"딱 한 대만"은 니코틴이 하는 말이에요. 내 말이 아니에요.'],
@@ -89,7 +93,7 @@ export function cheerPool(ctx) {
 
   // 쌓인 시간
   if (e >= HOUR) {
-    add('time-day', 'time', day >= 2 ? `금연 ${day}일째예요. 하루하루가 기록이에요.` : `담배 없이 ${Math.floor(e / HOUR)}시간을 버텼어요.`);
+    add('time-day', 'time', day >= 2 ? `비흡연자 ${day}일째예요. 하루하루가 기록이에요.` : `담배 없이 ${Math.floor(e / HOUR)}시간을 버텼어요.`);
     if (n > 0) {
       add('time-cigs', 'time', n >= pack ? `${num(n)}개비를 안 피웠어요. ${(n / pack).toFixed(1).replace(/\.0$/, '')}갑 분량이에요.` : `${num(n)}개비를 안 피웠어요. 한 개비씩 쌓이는 중이에요.`);
       if (n >= 12) add('time-mins', 'time', `한 개비 피우는 데 5분씩 잡으면, ${num(n * 5 / 60)}시간을 담배 대신 다른 데 썼어요.`);
@@ -97,6 +101,8 @@ export function cheerPool(ctx) {
     const mk = DAY_MARKS.find(d => d > e / DAY);
     if (mk) add('time-mark-' + mk, 'time', `${mk}일까지 ${Math.ceil(mk - e / DAY)}일 남았어요. 다음 기념일이 가까워요.`);
   }
+  if (ctx.cravDrop && ctx.cravDrop.pct > 0) add('time-crav', 'time', `첫 주보다 흡연 욕구가 ${ctx.cravDrop.pct}% 줄었어요. 점점 쉬워지고 있어요.`);
+  if (ctx.checkStreak >= 2) add('time-check', 'time', `'오늘도 나는 비흡연자' ${ctx.checkStreak}일 연속이에요.`);
   if (ctx.logged > 0) add('time-resist', 'time', `피우고 싶었던 ${ctx.logged}번 중 ${ctx.resisted}번을 참았어요. 그 힘이 진짜 실력이에요.`);
 
   // 몸의 회복
@@ -105,7 +111,7 @@ export function cheerPool(ctx) {
   const nx = STAGES.find(s => s.at > e);
   if (ongoing) add('body-now-' + ongoing.id, 'body', `지금 몸에서는: ${ongoing.title}.${ongoing.tip ? ' ' + ongoing.tip : ''}`);
   if (reached) add('body-done-' + reached.id, 'body', reached.cat === 'withdrawal' || reached.cat === 'key'
-    ? `금연 ${reached.label} 고비를 넘겼어요. 힘든 구간 하나가 끝났어요.`
+    ? `${reached.label} 고비를 넘겼어요. 힘든 구간 하나가 끝났어요.`
     : `가장 최근에 이룬 회복: ${reached.title}.`);
   if (nx) add('body-next-' + nx.id, 'body', `${leftText(nx.at - e)}만 더 가면 ${nx.title}.`);
   const done = STAGES.filter(s => (s.end || s.at) <= e).length;
@@ -117,11 +123,10 @@ export function cheerPool(ctx) {
   const v = ctx.vows || {};
   (v.reasons || []).slice(0, 5).forEach((r, i) => add('vow-r' + i, 'vow', VOW_FORMS[(i + day) % VOW_FORMS.length](r)));
   if (v.note) add('vow-note', 'vow', `예전의 내가 남긴 말: '${v.note}'`);
-  const rw = v.reward;
-  if (rw && Number(rw.price) > 0) {
-    const got = Math.max(0, money - (Number(rw.base) || 0)), name = rw.name || '보상';
-    if (got >= rw.price) add('vow-reward', 'vow', `${name} 살 돈이 다 모였어요. 약속대로 나한테 선물해요.`);
-    else add('vow-reward', 'vow', `${name}까지 ${Math.floor(got / rw.price * 100)}%예요.${ds > 0 ? ` 약 ${Math.ceil((rw.price - got) / ds)}일 남았어요.` : ''}`);
+  const g = rewardProgress(v.reward, money, e, ds);
+  if (g) {
+    if (g.ready) add('vow-reward', 'vow', `${g.name} 받을 때가 됐어요. 약속대로 나한테 선물해요.`);
+    else add('vow-reward', 'vow', `보상 통장이 ${g.name}까지 ${g.pct}% 찼어요.${g.daysLeft > 0 ? ` 약 ${g.daysLeft}일 남았어요.` : ''}`);
   }
   const p = v.pledge;
   if (p && p.amount > 0 && !p.broken && p.until > now) add('vow-pledge', 'vow', `서약금 ${won(p.amount)}을 지키는 중이에요. ${Math.ceil((p.until - now) / DAY)}일만 더.`);
@@ -148,4 +153,4 @@ export function pickCheer(pool, recent = [], lastCat = '', rand = Math.random) {
   return cand[Math.floor(rand() * cand.length)];
 }
 
-export const cheerTitle = (c, day) => ({ money: '아낀 돈', body: '몸이 회복 중이에요', time: `금연 ${day}일째`, vow: '나와의 약속', cope: '버티는 요령', cheer: `금연 ${day}일째` }[c.cat] || '금연');
+export const cheerTitle = (c, day) => ({ money: '아낀 돈', body: '몸이 회복 중이에요', time: `비흡연자 ${day}일째`, vow: '나와의 약속', cope: '버티는 요령', cheer: `비흡연자 ${day}일째` }[c.cat] || '비흡연자');
