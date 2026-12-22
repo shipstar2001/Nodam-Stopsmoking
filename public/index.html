@@ -48,6 +48,7 @@
       <button class="card claim" id="claimCard" data-act="tab" data-t="reward" hidden></button>
       <section class="card hero">
         <div class="hring" id="heroRing"></div>
+        <button class="week" id="week" data-act="goCal"></button>
         <div class="stats" id="stats"></div>
       </section>
       <section class="group day" id="dayCard"></section>
@@ -67,6 +68,7 @@
         <p class="lbl" id="mLbl">지킨 돈</p>
         <p class="money-big" id="mBig"></p>
         <p class="money-sub" id="mSub"></p>
+        <div class="mchart" id="mChart" role="img"></div>
         <div class="segm" id="mSeg" role="tablist" aria-label="시점"></div>
         <ul class="rows inset" id="mBuy"></ul>
         <button class="link left" data-act="buys">살 수 있는 것 모두 보기</button>
@@ -102,12 +104,11 @@
         <p class="note" id="lifeNote"></p>
       </div>
       <div class="stack" data-sub="crav" hidden>
-        <section class="card"><p class="headline" id="headline"></p><div id="drop"></div><div id="cravChart"></div></section>
-        <section class="card" id="pat">
-          <h3>자주 흔들리는 상황</h3><ol class="top3" id="patT"></ol>
-          <h3 class="mt">요일과 시간</h3><div id="patH"></div><p class="cap" id="insight"></p>
-        </section>
-        <section class="card" id="logCard"><h3>최근 기록</h3><ul class="log" id="log"></ul></section>
+        <section class="card"><p class="headline" id="headline"></p><div id="cravChart"></div></section>
+        <section class="card" id="drop" hidden></section>
+        <section class="card" id="pat"><h3>자주 흔들리는 상황</h3><ol class="trg" id="patT"></ol></section>
+        <section class="card" id="whenCard"><h3 id="whenH"></h3><div id="patH"></div><h3 class="mt" id="whenW"></h3><div id="patW"></div></section>
+        <section class="card" id="logCard"><h3>최근 기록</h3><ul class="log" id="log"></ul><button class="link left" id="logMore" data-act="logMore" hidden></button></section>
         <section class="card"><h3>직접 기록하기</h3>
           <form id="manualForm"><select id="m_trig" aria-label="상황"></select>
           <div class="row2"><button class="btn tinted" type="submit" data-out="resisted">참았어요</button><button class="btn danger" type="submit" data-out="smoked">피웠어요</button></div></form>
@@ -115,7 +116,8 @@
       </div>
       <div class="stack" data-sub="cal" hidden>
         <section class="card" id="calCard"></section>
-        <section class="card"><h3>배지<small id="badgeN"></small></h3><ul class="badges" id="badges"></ul></section>
+        <section class="card" id="tryCard" hidden></section>
+        <section class="card"><h3>배지<small id="badgeN"></small></h3><div id="badgeNext"></div><ul class="badges" id="badges"></ul></section>
       </div>
     </div>
 
@@ -294,7 +296,7 @@
 <div class="ov" id="alarmSheet" hidden role="dialog" aria-modal="true" aria-labelledby="alT"><div class="ov-in">
   <div class="ov-top"><span></span><b id="alT">알림</b><button class="done" data-act="close" data-ov="#alarmSheet">완료</button></div>
   <div class="group in" id="alRows"></div>
-  <p class="note">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름, 알림을 켠 할 일이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
+  <p class="note" id="alNote">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름<span id="alNoteTodo">, 알림을 켠 할 일</span>이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
   <button class="btn wide tinted" id="alTest" data-act="alTest" hidden>시험 알림 보내기</button>
 </div></div>
 

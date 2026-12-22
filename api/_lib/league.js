@@ -42,7 +42,7 @@ export async function view(db, uid, now) {
   const mine = A.find(x => x.me), join = cur.joinOpen ? cur : nxt;
   return {
     today, len: LEN, finish: FINISH,
-    now: { ...cur, count: A.length, on: A.filter(x => !x.again).length, list: mine ? A.slice(0, 100) : [], checked: !!(a && uid && a['d:' + uid + ':' + today]), quest: Number(a && uid && a['s:' + uid + ':' + today]) || 0,
+    now: { ...cur, count: A.length, on: A.filter(x => !x.again).length, list: mine ? A.filter((x, j) => j < 100 || Math.abs(j - A.indexOf(mine)) < 3) : [], checked: !!(a && uid && a['d:' + uid + ':' + today]), quest: Number(a && uid && a['s:' + uid + ':' + today]) || 0,
       cheered: mine ? Object.keys(a).filter(f => f.startsWith('c:' + uid + ':') && f.endsWith(today)).map(f => f.split(':')[2]) : [] },
     next: { ...nxt, count: B.length, joined: B.some(x => x.me) },
     joined: !!mine, joinId: join.id

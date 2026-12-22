@@ -64,6 +64,14 @@ assert.equal(v.joined, false); assert.equal(v.now.count, 1); assert.equal(v.next
   await act(d, { action: 'leave', key: q }, t); assert.ok(!JSON.stringify(await d.hgetall('quit:lg:2026-12-21')).includes(uidOf(q)));
 }
 
+// 100명이 넘어도 내 순위와 앞뒤는 목록에 들어 있음
+{
+  const d = memdb(), k = i => 'f' + String(i).padStart(31, '0');
+  for (let i = 0; i < 130; i++) { await join(d, k(i), t + i, i % 10, i % 8); if (i < 120) await act(d, { action: 'check', key: k(i) }, t + i); }
+  const w = await view(d, uidOf(k(125)), t + 999), me = w.now.list.findIndex(x => x.me);
+  assert.equal(w.now.count, 130); assert.ok(me > 100 && w.now.list[me].rank === 121 && w.now.list.length <= 106);
+}
+
 // 보관 기간: 가장 일찍 미리 신청해도 90일을 넘지 않음
 for (const d of ['2026-12-21', '2026-12-24', '2027-01-03']) {
   let ttl = 0; await join({ ...memdb(), expire: async (k, s) => { ttl = s; } }, A, kst(d, 0));

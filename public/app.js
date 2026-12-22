@@ -8,9 +8,10 @@ import { ADJ, ANI, nameOf } from './names.js';
 import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEVEL, pickDaily, pruneDays, starsOf } from './quests.js';
 import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
+import { moneyModel, moneyChart, cravBins, columns, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from './charts.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.2.2';
+const APP_VERSION = '2.3.0';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -130,17 +131,30 @@ function renderHome() {
   renderClock();
   const ok = C.filter(x => x.outcome === 'resisted').length;
   $('#stats').innerHTML = [[won(saved()), '지킨 돈'], [num(unsmoked()) + '개비', '안 피움'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
+  $('#week').innerHTML = weekHtml();
   renderDay();
   // 보상
   const st = ladSt(), rd = st.find(x => x.ready), nx = st.find(x => !x.done && !x.ready && x.price > 0), pt = pot();
   const cl = $('#claimCard'); cl.hidden = !rd;
   if (rd) cl.innerHTML = gl(stepIcon(rd)) + '<span class="rt"><b>' + esc(rd.label + ' 보상을 받을 때예요') + '</b><small>' + esc((rd.name ? rd.name + ' · ' : '') + won(rd.price)) + '</small></span>' + CHEV;
   const nr = $('#nextReward'); nr.hidden = !nx;
-  if (nx) nr.innerHTML = gl(stepIcon(nx)) + '<span class="rt"><em>다음 보상 · ' + nx.daysLeft + '일 뒤</em><b>' + esc(stepName(nx)) + '</b><small>' + esc(won(Math.min(pt, nx.price)) + ' / ' + won(nx.price)) + '</small></span>' + CHEV + barHtml(Math.min(pt / nx.price, nx.days ? Math.max(0, e) / DAY / nx.days : 1));
+  if (nx) nr.innerHTML = gl(stepIcon(nx)) + '<span class="rt"><em>다음 보상 · ' + nx.daysLeft + '일 뒤</em><b>' + esc(stepName(nx)) + '</b><small>' + esc(won(Math.min(pt, nx.price)) + ' / ' + won(nx.price)) + '</small></span>' + CHEV + barHtml(stepPart(nx));
   // 몸
   const cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop(), nb = nextStage(e);
   $('#bodyCard').innerHTML = gl(icon('health')) + '<span class="rt"><em>지금 몸은</em><b>' + esc(cur ? cur.title : '회복을 준비하고 있어요') + '</b>' + (nb ? '<small>' + esc(left(nb.at - e) + ' 뒤 · ' + nb.title) + '</small>' : '') + '</span>' + CHEV;
   renderLeagueCard(); renderCheer(); renderAlarmAsk(); renderTodoCard();
+}
+
+// 최근 7일: 피운 날, 체크한 날, 담배 없이 지낸 날
+const DAYST = { sm: '피운 날', ck: '체크한 날', fr: '담배 없는 날', no: '기록 없음' };
+function dayStates() {
+  const smoked = new Set(C.filter(x => x.outcome === 'smoked').map(x => dayKey(x.at))), checked = new Set(S.checkins);
+  return t0 => { const k = dayKey(t0), f = dayFree(t0); return f === null ? '' : smoked.has(k) ? 'sm' : checked.has(k) && f ? 'ck' : f ? 'fr' : 'no'; };
+}
+const dayStart = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime(); };
+const DMARK = { sm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg>', ck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7.5"/></svg>' };
+function weekHtml() {
+  const st = dayStates(); return Array.from({ length: 7 }, (_, i) => { const t = dayStart(6 - i), s = st(t) || 'no', d = new Date(t); return '<span class="wd ' + s + (i === 6 ? ' td' : '') + '" role="img" aria-label="' + d.getDate() + '일 ' + DAYST[s] + '"><em>' + (i === 6 ? '오늘' : WD[d.getDay()]) + '</em><i>' + (DMARK[s] || '') + '</i></span>'; }).join('');
 }
 
 /* 응원 문구: 내 기록으로 만든 문구를 넘겨 가며 봐요(알림과 같은 생성기) */
@@ -232,6 +246,7 @@ function renderReward() {
   $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : '지금까지 지킨 돈';
   $('#mBig').innerHTML = num(money) + '<em>원</em>';
   renderNextCig();
+  renderMoneyChart(e, at, money);
   $('#mSeg').innerHTML = segHtml(HORIZONS.map(h => [h.id, h.label]), horizon, 'horizon');
   const rows = basket(money, hz.days ? 3 : 2).map(b => '<li>' + gl(buyIcon(b.id)) + '<span class="rt"><b>' + esc(b.name + (b.k > 1 ? ' ' + b.k + b.unit : '')) + '</b></span><span class="val">' + esc(won(b.price * b.k)) + '</span></li>');
   const nf = hz.days ? null : nextTarget(money);
@@ -239,14 +254,15 @@ function renderReward() {
   $('#mBuy').innerHTML = rows.join('');
   // 안 산 담배 영수증
   const n = unsmoked(), mv = movedNow(), um = unmoved();
+  $('#receipt').hidden = el() < 0;
   $('#receipt').innerHTML = '<h2>안 산 담배 영수증</h2><p class="rdate">' + fmtDot(S.quitAt) + ' ~ ' + fmtDot(Date.now()) + '</p>' +
     '<dl><div><dt>담배 ' + num(n) + '개비</dt><dd>' + (n / (S.perPack || 20)).toFixed(1) + '갑</dd></div><div><dt>한 갑</dt><dd>' + esc(won(S.price)) + '</dd></div><div><dt>되찾은 시간 (1개비 ' + CIG_MIN + '분)</dt><dd>' + mins(n * CIG_MIN) + '</dd></div></dl>' +
-    '<dl><div class="tot"><dt>안 쓴 돈</dt><dd>' + esc(won(saved())) + '</dd></div><div><dt>내 저축 계좌로 옮긴 돈</dt><dd>' + esc(won(mv)) + '</dd></div></dl>' +
+    '<dl><div class="tot"><dt>안 쓴 돈</dt><dd>' + esc(won(saved())) + '</dd></div><div><dt>내 저축 계좌로 옮긴 돈</dt><dd>' + esc(won(mv)) + '</dd></div>' + (saved() > 0 ? barHtml(mv / saved()) : '') + '</dl>' +
     '<button class="btn wide tinted" data-act="move">' + (um > 0 ? esc(won(um)) + ' 옮기고 기록하기' : '옮긴 돈 보기') + '</button>';
   // 나에게 주는 보상
   const L = lad();
   $('#ladder').innerHTML = ladSt().map(x => {
-    const rt = '<b>' + esc(x.name || x.label + ' 보상') + '</b><small>' + esc((x.name ? x.label + ' · ' : '') + won(x.price)) + '</small>';
+    const rt = '<b>' + esc(x.name || x.label + ' 보상') + '</b><small>' + esc((x.name ? x.label + ' · ' : '') + won(x.price)) + '</small>' + (x.name && !x.done && !x.ready ? barHtml(stepPart(x)) : '');
     if (x.ready && x.name) return '<div class="row">' + gl(stepIcon(x)) + '<button class="rt" data-act="step" data-id="' + x.id + '">' + rt + '</button><button class="btn small pri" data-act="claim" data-id="' + x.id + '">샀어요</button></div>';
     if (x.done) return '<div class="row done">' + gl(CHECK_IC, '') + '<span class="rt">' + rt + '</span><span class="val">' + esc(fmtMD(L.claimed[x.id])) + ' 받음</span></div>';
     return '<button class="row tap" data-act="step" data-id="' + x.id + '">' + gl(stepIcon(x), x.name ? '' : 'off') + '<span class="rt">' + rt + '</span>' + (x.name ? '<span class="val">' + (Number.isFinite(x.daysLeft) ? x.daysLeft + '일 뒤' : '') + '</span>' : '<span class="go">고르기</span>') + CHEV + '</button>';
@@ -263,8 +279,27 @@ function renderReward() {
   $('#rwDone').innerHTML = '<div class="row"><span class="rt"><b>받은 보상</b></span><span class="val">' + esc(won(done.reduce((a, x) => a + (x.price || 0), 0))) + '</span></div>' + done.slice().reverse().map(x => '<div class="row"><span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(fmtDay(x.at)) + '</small></span><span class="val">' + esc(won(x.price)) + '</span></div>').join('');
 }
 const CHECK_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5 10 17 18.5 7.5"/></svg>';
+// 돈 그래프: 손가락을 올리면 그날의 금액을 보여 줘요
+let mModel = null;
+function renderMoneyChart(e, at, money) {
+  const box = $('#mChart'); box.hidden = money <= 0; mModel = null; if (money <= 0) return;
+  const now = Date.now(), start = Math.min(now, S.quitAt), o = { start: S.quitAt > now ? now : start, now, end: now + (at - e), saved: saved(), money };
+  mModel = moneyModel(o); const yr = at - e > 300 * DAY;
+  box.innerHTML = moneyChart(o, [fmtMD(o.start), at > e ? (yr ? fmtDot(o.end).slice(0, 7) : fmtMD(o.end)) : '오늘']);
+  box.setAttribute('aria-label', fmtDay(o.start) + '부터 모인 돈, 오늘 ' + won(saved()) + (at > e ? ', ' + fmtDay(o.end) + ' ' + won(money) : ''));
+}
+function moneyScrub(ev) {
+  const plot = $('#mChart .plot'); if (!plot || !mModel) return;
+  const r = plot.getBoundingClientRect(), x = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), v = mModel.at(x), h = plot.querySelector('.hair');
+  h.hidden = false; h.style.left = x * 100 + '%'; h.style.setProperty('--y', mModel.y(v.won) * 100 + '%');
+  $('#mSub').textContent = fmtDay(v.t) + (v.past ? '까지 ' : '이면 ') + won(v.won);
+  mHold = true;
+}
+let mHold = false;
+function moneyEnd() { if (!mHold) return; mHold = false; const h = $('#mChart .hair'); if (h) h.hidden = true; renderNextCig(); }
 // 다음 한 개비 값이 쌓이는 때
 function renderNextCig() {
+  if (mHold) return;
   const hz = HORIZONS.find(x => x.id === horizon), e = el();
   let t;
   if (hz.days) t = fmtDate(Date.now() + hz.days * DAY) + ' · 지금보다 ' + won(cigsAt(Math.max(0, e) + hz.days * DAY) * perCig() - saved()) + ' 더';
@@ -273,6 +308,8 @@ function renderNextCig() {
   $('#mSub').textContent = t;
 }
 let stepId = null;
+// 보상까지 얼마나 왔는지: 돈과 날짜 중 덜 찬 쪽
+const stepPart = x => Math.min(x.price > 0 ? pot() / x.price : 1, x.days ? Math.max(0, el()) / DAY / x.days : 1);
 function openStep(id) {
   const x = ladSt().find(s => s.id === id); if (!x) return;
   stepId = id; $('#spT').textContent = x.label + ' 보상'; $('#spName').value = x.name; $('#spPrice').value = x.price || '';
@@ -406,21 +443,35 @@ function pathSvg(ch) {
   }
   return '<svg class="trail" width="120" height="' + PH * ch.list.length + '" aria-hidden="true">' + h + '</svg>';
 }
-const qSmall = q => q.st === 'done' ? '완료' : q.st === 'ready' ? '별 ' + q.star + '개 받기' : q.boss ? left(q.days * DAY - Math.max(0, el())) + ' 남음' : q.need > 1 ? num(q.v) + ' / ' + num(q.need) : '';
+const qSmall = q => q.st === 'lock' ? (q.boss ? num(q.days) + '일을 채우면' : '') : q.st === 'done' ? fmtDay(S.quest.done[q.id]) : q.st === 'ready' ? '별 ' + q.star + '개 받기' : q.boss ? left(q.days * DAY - Math.max(0, el())) + ' 남음' : q.need > 1 ? num(q.v) + ' / ' + num(q.need) : '';
+// 장 안에서는 깬 순서대로 먼저 놓아서, 이어진 길의 끝이 지금 위치가 돼요. 보스는 늘 마지막이에요.
+const RANK = { done: 0, ready: 1, open: 2, lock: 3 };
+const trail = c => { const at = q => q.boss ? 9 : RANK[q.st]; return c.list.slice().sort((a, b) => at(a) - at(b) || (a.st === 'done' ? S.quest.done[a.id] - S.quest.done[b.id] : b.p - a.p)); };
+const MARKS = CHAPTERS.map(c => c.quests.find(q => q.boss).days), MARK_T = ['1일', '3일', '2주', '한 달', '100일', '1년'];
+// 지금 있는 장: 다음 보스가 있는 장. 보스를 넘기고 별을 받기 전이면 아직 그 장이에요.
+function chNow() {
+  const d = Math.max(0, el()) / DAY, i = qMap.findIndex((c, k) => MARKS[k] > d || c.list.some(q => q.boss && q.st === 'ready'));
+  return qMap.slice(Math.max(0, i)).find(c => c.open && !c.clear) || qMap.filter(c => c.open && !c.clear).pop() || qMap.filter(c => c.open).pop();
+}
+function renderJourney(cur) {
+  const e = el(), d = Math.max(0, e) / DAY, x = journeyPos(d, MARKS) * 100, l = levelOf(stars()), first = 50 / MARKS.length;
+  $('#lvCard').innerHTML = '<div class="jr"><span class="pin" style="left:' + Math.max(8, Math.min(92, x)).toFixed(1) + '%">' + (e < 0 ? '시작 전' : d < 1 ? '첫날' : num(d) + '일') + '</span><div class="jl"><i style="width:' + Math.max(0, Math.min(100, (x - first) / (100 - 2 * first) * 100)).toFixed(1) + '%"></i></div><div class="jn">' +
+    qMap.map((c, i) => '<button class="' + (c.clear ? 'clear' : c.open ? 'open' : 'lock') + (c.id === chOpen ? ' sel' : '') + '" data-act="chap" data-id="' + c.id + '" aria-pressed="' + (c.id === chOpen) + '" aria-label="' + (i + 1) + '장 ' + esc(c.name) + (c === cur ? ', 지금 여기' : c.clear ? ', 완료' : '') + '"><i>' + (c.clear ? CHECK : i + 1) + (got(c) ? '<s>' + STAR + '</s>' : '') + '</i><em>' + MARK_T[i] + '</em></button>').join('') + '</div></div>' +
+    '<div class="lvl"><b>레벨 ' + l.lv + '</b><div class="lvb" role="img" aria-label="다음 레벨까지 별 ' + l.left + '개">' + Array.from({ length: PER_LEVEL }, (_, i) => '<i class="' + (i < l.in ? 'on' : '') + '"></i>').join('') + '</div><span>' + STAR + num(stars()) + '</span></div>';
+}
 function renderQuest() {
   const seg = $('#qSeg'); seg.hidden = !PLATFORM.league; if (!PLATFORM.league) qsub = 'quest';
   seg.innerHTML = segHtml([['quest', '퀘스트'], ['league', '대회']], qsub, 'qsub');
   $$('[data-qsub]').forEach(v => v.hidden = v.dataset.qsub !== qsub);
-  const l = levelOf(stars());
-  $('#lvCard').innerHTML = '<div class="lv-t"><h2>레벨 ' + l.lv + '</h2><span>' + STAR + num(stars()) + '</span></div><div class="lv-s" role="img" aria-label="별 ' + l.in + '개">' + Array.from({ length: PER_LEVEL }, (_, i) => '<i class="' + (i < l.in ? 'on' : '') + '">' + STAR + '</i>').join('') + '</div><p>다음 레벨까지 별 ' + l.left + '개</p>';
   questNow();
-  const cur = qMap.find(c => c.list.some(q => q.st === 'ready')) || qMap.filter(c => c.open && !c.clear).pop();
-  if (chOpen === null) chOpen = cur ? cur.id : '';
-  $('#chapters').innerHTML = qMap.map((c, i) => {
-    const o = c.id === chOpen && c.open;
-    return '<section class="group chap' + (c.open ? '' : ' lock') + '"><button class="row' + (c.open ? ' tap' : '') + '" ' + (c.open ? 'data-act="chap" data-id="' + c.id + '" aria-expanded="' + o + '"' : 'disabled') + '><i class="gl' + (c.clear ? ' full' : c.open ? '' : ' off') + '">' + (c.clear ? icon('crown') : c.open ? '<b>' + (i + 1) + '</b>' : icon('lock')) + '</i><span class="rt"><small>' + (i + 1) + '장</small><b>' + esc(c.name) + '</b></span><span class="val' + (!o && got(c) ? ' got2">' + STAR + got(c) : '">' + (c.clear ? '완료' : c.open ? c.n + ' / ' + c.list.length : c.wait + '일 뒤')) + '</span>' + (c.open ? CHEV : '') + '</button>' +
-      (o ? '<div class="qmap">' + pathSvg(c) + c.list.map((q, j) => '<button class="qn ' + q.st + (q.boss ? ' boss' : '') + '" style="--x:' + PX[j] + 'px;--p:' + q.p.toFixed(3) + '" data-act="' + (q.st === 'ready' ? 'qClaim' : 'quest') + '" data-id="' + q.id + '"><span class="nd"><i>' + (q.st === 'ready' ? STAR : icon(q.icon)) + '</i></span><span class="rt">' + (q.boss ? '<em>보스</em>' : '') + '<b>' + esc(q.title) + '</b><small>' + esc(qSmall(q)) + '</small></span></button>').join('') + '</div>' : '') + '</section>';
-  }).join('');
+  const cur = chNow(); if (chOpen === null || !qMap.some(c => c.id === chOpen)) chOpen = (got(cur) ? cur : qMap.find(got) || cur).id;
+  renderJourney(cur);
+  const i = qMap.findIndex(c => c.id === chOpen), c = qMap[i], list = trail(c), here = c === cur ? list.find(q => q.st !== 'done') : null;
+  $('#chapters').innerHTML = '<section class="group chap' + (c.open ? '' : ' lock') + '"><div class="ch-t"><span class="rt"><small>' + (i + 1) + '장' + (c === cur ? '<em>지금 여기</em>' : '') + '</small><b>' + esc(c.name) + '</b></span><span class="pips" role="img" aria-label="' + c.list.length + '개 중 ' + c.n + '개 완료">' + c.list.map((q, k) => '<i class="' + (k < c.n ? 'on' : '') + '"></i>').join('') + '</span></div>' +
+    '<div class="qmap">' + pathSvg({ list }) + list.map((q, j) => {
+      const on = q === here;
+      return '<button class="qn ' + q.st + (q.boss ? ' boss' : '') + (on ? ' here' : '') + '" style="--x:' + PX[j] + 'px;--p:' + q.p.toFixed(3) + '" ' + (q.st === 'lock' ? 'disabled' : 'data-act="' + (q.st === 'ready' ? 'qClaim' : 'quest') + '" data-id="' + q.id + '"') + '><span class="nd"><i>' + (q.st === 'ready' ? STAR : q.st === 'done' && !q.boss ? CHECK : icon(q.icon)) + '</i></span><span class="rt">' + (q.boss ? '<em>보스</em>' : '') + '<b>' + esc(q.title) + '</b><small>' + esc(qSmall(q) || (on ? q.why : '')) + '</small></span></button>';
+    }).join('') + '</div></section>' + (c === cur ? '' : '<button class="link" data-act="chap" data-id="' + cur.id + '">지금 위치로</button>');
 }
 const findQ = id => { questNow(); for (const [i, c] of qMap.entries()) { const q = c.list.find(x => x.id === id); if (q) return { q, c, i }; } return {}; };
 const GO = { reasons: '이유 적기', note: '한마디 적기', sos: '3분 호흡 열기', reward: '보상 보기', home: '오늘 화면 보기' };
@@ -441,7 +492,7 @@ function questGo(go, id) {
 function claimQuest(id) {
   const { q, i } = findQ(id); if (!q || q.st !== 'ready') return;
   S.quest.done[id] = Date.now(); save(true); if (navigator.vibrate) navigator.vibrate(q.boss ? [20, 60, 40] : 15);
-  questNow(); const clear = qMap[i].clear; if (clear) { chOpen = null; checkBadgesQuiet(); }
+  questNow(); const clear = qMap[i].clear; if (clear || q.boss) chOpen = null; if (clear) checkBadgesQuiet();
   renderAll();
   if (!q.boss && !clear) return afterStars(q.title + ' · 별 +' + q.star);
   const lv = levelOf(stars()).lv, up = lv > S.quest.lv; S.quest.lv = Math.max(lv, S.quest.lv); save(true);
@@ -485,9 +536,11 @@ async function lgSend(action, extra) {
   lgApply(v); return v;
 }
 const dMD = s => { const p = s.split('-'); return +p[1] + '월 ' + +p[2] + '일'; };
+let lgAll = false;
+const lgMe = () => { const i = lgV ? lgV.now.list.findIndex(x => x.me) : -1; return { i, me: i < 0 ? null : lgV.now.list[i] }; };
 function renderLeagueCard() {
-  const c = $('#leagueCard'), v = lgV; c.hidden = !(v && v.joined); if (c.hidden) return;
-  c.innerHTML = gl(icon('trophy')) + '<span class="rt"><em>금연 대회 ' + v.now.day + '일째</em><b>' + v.now.count + '명 중 ' + v.now.on + '명이 금연 중</b></span>' + CHEV;
+  const c = $('#leagueCard'), v = lgV, { me } = lgMe(); c.hidden = !(v && v.joined && me); if (c.hidden) return;
+  c.innerHTML = gl(icon('trophy')) + '<span class="rt"><em>금연 대회 ' + v.now.day + '일째</em><b>' + v.now.count + '명 중 ' + me.rank + '위</b><small>체크 ' + me.n + ' / ' + v.finish + '일</small></span>' + CHEV + barHtml(me.n / v.finish);
 }
 function renderLeague() {
   const box = $('#league'), v = lgV; if (!box || !PLATFORM.league) return;
@@ -499,13 +552,18 @@ function renderLeague() {
       (wait ? '<p class="s"><b>신청했어요. ' + dMD(v.next.start) + '에 시작해요.</b></p>' : '<button class="btn wide" data-act="join">' + (s === v.now ? '참가하기' : '미리 신청하기') + '</button>') + '</section>' + rules + (wait ? '<button class="link red" data-act="leave" id="leaveBtn">신청 취소</button>' : '');
     return;
   }
-  const me = v.now.list.find(x => x.me), leftD = v.len - v.now.day;
-  box.innerHTML = '<section class="card lg-hero"><p class="lbl">' + dMD(v.now.start) + ' ~ ' + dMD(v.now.end) + '</p><h2>' + v.now.day + '일째' + (leftD ? ', ' + leftD + '일 남았어요' : ', 마지막 날이에요') + '</h2><div class="cnt"><div><b>' + v.now.count + '</b><span>참가</span></div><div><b>' + v.now.on + '</b><span>금연 중</span></div><div><b>' + me.cheers + '</b><span>받은 응원</span></div></div></section>' +
-    '<section class="card"><h3>내 체크<small>' + (me.n >= v.finish ? '완주했어요' : me.n + ' / ' + v.finish + '일') + '</small></h3><div class="dots" style="margin-top:0">' + me.days.map((d, i) => '<i class="' + (d ? 'on' : '') + (i + 1 === v.now.day ? ' td' : '') + '"></i>').join('') + '</div>' + (v.now.checked ? '' : '<button class="btn pri wide" data-act="lgCheck" style="margin-top:16px">오늘도 비흡연자</button>') + '</section>' +
-    '<h2 class="sec">함께하는 사람들</h2><section class="group">' + v.now.list.map((x, i) => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n">' + (x.rank || i + 1) + '</span><span class="rt"><b>' + esc(x.name) + (x.me ? ' (나)' : '') + '</b><small>' + (x.again ? '다시 도전 중 · ' : '') + x.n + '일' + (x.stars ? '<i class="st1">' + STAR + x.stars + '</i>' : '') + '</small></span>' +
-      (x.me ? '' : '<button class="hb' + (v.now.cheered.includes(x.id) ? ' on' : '') + '" data-act="lgCheer" data-id="' + x.id + '" aria-label="' + esc(x.name) + ' 응원하기">' + icon('heart') + (x.cheers || '') + '</button>') + '</div>').join('') + '</section>' +
+  const { i: mi, me } = lgMe(), day = v.now.day; if (!me) { box.innerHTML = '<p class="loading">불러오는 중…</p>'; return; }
+  const tr = lanes(me.days, day, me.n), more = v.finish - me.n, L = v.now.list, ids = nearList(L, mi, lgAll);
+  box.innerHTML = '<section class="card lg-hero"><div class="lg-top"><div><p class="lbl">내 순위</p><p class="lg-rk">' + me.rank + '<em>위</em></p></div><div class="lg-of"><p class="lbl">' + v.now.count + '명 중</p><p class="s">' + esc(gapText(L, mi)) + '</p></div></div>' +
+    '<div class="lt14" role="img" aria-label="' + v.len + '일 중 ' + day + '일째, 체크 ' + me.n + '일"><span class="pin" style="left:' + Math.max(7, Math.min(93, (day - .5) / v.len * 100)).toFixed(1) + '%">' + day + '일째</span><div>' + tr.map((t, k) => '<i class="' + t + (k + 1 === day ? ' td' : '') + '"></i>').join('') + '</div></div>' +
+    '<div class="lg-ax"><span>' + dMD(v.now.start) + '</span><span>' + dMD(v.now.end) + '</span></div>' +
+    '<div class="lg-goal"><b>' + (more > 0 ? '체크 ' + me.n + ' / ' + v.finish + '일' : '완주했어요') + '</b><span>' + (more > 0 && more <= v.len - day + (v.now.checked ? 0 : 1) ? more + '일 더 체크하면 완주' : '') + '</span></div>' +
+    (v.now.checked ? '' : '<button class="btn wide" data-act="lgCheck">오늘도 비흡연자</button>') + '</section>' +
+    '<h2 class="sec">순위</h2><section class="group">' + ids.map(k => k === null ? '<div class="lg-skip" aria-hidden="true"><i></i><i></i><i></i></div>' : lgRow(L[k], v)).join('') + (L.length > 7 ? '<button class="row tap lg-more" data-act="lgAll">' + (lgAll ? '접기' : (L.length < v.now.count ? '' : L.length + '명 ') + '모두 보기') + '</button>' : '') + '</section>' +
     '<p class="note">금연한 날이 같으면 퀘스트 별이 많은 사람이 앞이에요. 참가자가 스스로 누른 기록이고 검사로 확인한 결과가 아니에요.</p><button class="link red" data-act="leave" id="leaveBtn">대회에서 나가기</button>';
 }
+const lgRow = (x, v) => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n' + (x.rank <= 3 && x.n ? ' top' : '') + '">' + x.rank + '</span><span class="rt"><b>' + esc(x.name) + (x.me ? ' (나)' : '') + '</b><span class="lane">' + hbar([[x.n, 'ok']], v.len) + '<small>' + x.n + '일</small><small class="st1">' + STAR + x.stars + '</small></span>' + (x.again ? '<small>다시 도전 중</small>' : '') + '</span>' +
+  (x.me ? '<span class="hb got1" role="img" aria-label="받은 응원 ' + x.cheers + '">' + icon('heart') + x.cheers + '</span>' : '<button class="hb' + (v.now.cheered.includes(x.id) ? ' on' : '') + '" data-act="lgCheer" data-id="' + x.id + '" aria-label="' + esc(x.name) + ' 응원하기">' + icon('heart') + (x.cheers || '') + '</button>') + '</div>';
 function rollNick() { nick = [Math.floor(Math.random() * ADJ.length), Math.floor(Math.random() * ANI.length)]; $('#joName').textContent = nameOf(...nick); }
 function openJoin() { if (S.lg.a >= 0) { nick = [S.lg.a, S.lg.b]; $('#joName').textContent = nameOf(...nick); } else rollNick(); $('#joAgree').checked = false; $('#joGo').disabled = true; openOv('#joinSheet'); }
 async function joinGo() {
@@ -540,8 +598,10 @@ function renderBody() {
   const e = el(), done = STAGES.filter(s => stageState(s, e) === 'done').length, nx = nextStage(e);
   const cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop();
   let h = '<p class="lbl">' + (e < 0 ? '시작 전' : '지금 몸은') + '</p><p class="nt">' + esc(cur ? cur.title : '금연을 시작하면 바로 회복이 시작돼요') + '</p>';
+  const cutAt = h.length;
   if (nx) h += '<div class="nx"><span>' + esc(nx.title) + '</span><span>' + esc(left(nx.at - e)) + ' 뒤</span></div>' + barHtml(stageProgress(nx, e));
-  $('#nowCard').innerHTML = h + '<p class="done-n">' + STAGES.length + '단계 중 ' + done + '단계 달성</p>';
+  const at = cur ? STAGES.indexOf(cur) : -1;
+  $('#nowCard').innerHTML = h.slice(0, cutAt) + '<div class="segs" role="img" aria-label="' + STAGES.length + '단계 중 ' + done + '단계 달성">' + STAGES.map((s, i) => '<i class="' + stageState(s, e) + (i === at ? ' at' : '') + '"></i>').join('') + '</div><p class="done-n"><b>' + done + '단계 달성</b><span>' + STAGES.length + '단계 중</span></p>' + h.slice(cutAt);
   $('#catSeg').innerHTML = SEG.map(c => '<button class="chip" role="tab" data-act="cat" data-c="' + c[0] + '" aria-selected="' + (cat === c[0]) + '">' + c[1] + '</button>').join('');
   $('#stages').innerHTML = STAGES.filter(s => cat === 'all' || s.cat === cat || (cat === 'withdrawal' && s.cat === 'key')).map(s => {
     const st = stageState(s, e);
@@ -588,39 +648,40 @@ function cravDrop() {
   const ra = a / 7, rb = b / span;
   return { pct: Math.round((1 - rb / ra) * 100), ra, rb };
 }
+let cvSpan = 'd', cvSel = -1;
+const CV = { d: ['14일', 14, 1], w: ['12주', 12, 7] };
 function cravChart() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const t0 = today.getTime() - 13 * DAY, ok = Array(14).fill(0), bad = Array(14).fill(0);
-  for (const x of C) { if (x.at < t0) continue; const i = Math.min(13, Math.floor((x.at - t0) / DAY)); if (x.outcome === 'smoked') bad[i]++; else ok[i]++; }
-  const mx = Math.max(...ok.map((v, i) => v + bad[i]), 1), W = 320, Ht = 120, t = 8, b = 20, ih = Ht - t - b, slot = W / 14, bw = slot * .6;
-  let svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="최근 14일 흡연 욕구">';
-  for (let i = 0; i < 14; i++) {
-    const x = (i * slot + (slot - bw) / 2).toFixed(1), w = bw.toFixed(1), ho = ok[i] / mx * ih, hb = bad[i] / mx * ih;
-    if (!ok[i] && !bad[i]) { svg += '<rect class="bar-0" x="' + x + '" y="' + (t + ih - 3) + '" width="' + w + '" height="3" rx="1.5"/>'; continue; }
-    if (ok[i]) svg += '<rect class="bar-ok" x="' + x + '" y="' + (t + ih - ho).toFixed(1) + '" width="' + w + '" height="' + ho.toFixed(1) + '" rx="4"/>';
-    if (bad[i]) svg += '<rect class="bar-bad" x="' + x + '" y="' + (t + ih - ho - hb).toFixed(1) + '" width="' + w + '" height="' + Math.max(2, hb - (ok[i] ? 2 : 0)).toFixed(1) + '" rx="4"/>';
-  }
-  return svg + '<text x="0" y="' + (Ht - 4) + '">' + fmtMD(t0) + '</text><text x="' + W + '" y="' + (Ht - 4) + '" text-anchor="end">오늘</text></svg><div class="legend"><span><i style="background:var(--g)"></i>참음</span><span><i style="background:var(--c)"></i>피움</span></div>';
+  const [, n, step] = CV[cvSpan], B = cravBins(C, Date.now(), n, step), sel = B[cvSel], sum = B.reduce((a, b) => [a[0] + b.ok, a[1] + b.bad], [0, 0]);
+  const say = b => '참음 ' + b.ok + '번' + (b.bad ? ', 피움 ' + b.bad + '번' : ''), when = b => step === 1 ? fmtDay(b.from) : fmtDay(b.from) + ' ~ ' + fmtDay(b.to);
+  return '<div class="cv-h"><p id="cvRead">' + (sel ? '<b>' + when(sel) + '</b>' + say(sel) : '<b>최근 ' + CV[cvSpan][0] + '</b>' + say({ ok: sum[0], bad: sum[1] })) + '</p><div class="segm mini" role="tablist" aria-label="기간">' + segHtml(Object.entries(CV).map(([k, v]) => [k, v[0]]), cvSpan, 'cvSpan') + '</div></div>' +
+    columns(B.map((b, i) => ({ ok: b.ok, bad: b.bad, label: i === 0 ? fmtMD(b.from) : i === n - 1 ? (step === 1 ? '오늘' : '이번 주') : i === Math.floor(n / 2) ? fmtMD(b.from) : '', tip: when(b) + ' ' + say(b) })), { act: 'cvBar', sel: cvSel }) +
+    (C.some(x => x.outcome === 'smoked') ? '<div class="legend"><span><i style="background:var(--g)"></i>참음</span><span><i style="background:var(--c)"></i>피움</span></div>' : '');
 }
-const HB = ['0', '4', '8', '12', '16', '20'];
+const HB = ['0~4시', '4~8시', '8~12시', '12~16시', '16~20시', '20~24시'];
+let logAll = false;
 function renderCrav() {
   const n = C.length, ok = C.filter(x => x.outcome === 'resisted').length, cd = cravDrop();
-  $('#headline').innerHTML = n ? esc(ok) + '번 참음<small>' + esc(n) + '번 중</small>' : '아직 기록 없음';
-  $('#drop').innerHTML = cd.wait || cd.few ? '' : '<div class="drop ' + (cd.pct > 0 ? 'up' : 'dn') + '"><b>' + (cd.pct > 0 ? '−' + cd.pct : '+' + -cd.pct) + '%</b><span>첫 주보다 ' + (cd.pct > 0 ? '줄었어요' : '늘었어요') + '<small>하루 ' + cd.ra.toFixed(1) + '번에서 ' + cd.rb.toFixed(1) + '번</small></span></div>';
+  $('#headline').innerHTML = n ? num(ok) + '번 참음<small>' + num(n) + '번 중</small>' : '아직 기록 없음';
   $('#cravChart').innerHTML = n ? cravChart() : '<p class="cap" style="margin-top:6px">피우고 싶을 때 빨간 버튼을 누르면 여기에 쌓여요.</p>';
-  $('#pat').hidden = !n; $('#logCard').hidden = !n;
+  const dr = $('#drop'); dr.hidden = !!(cd.wait || cd.few);
+  if (!dr.hidden) {
+    const mx = Math.max(cd.ra, cd.rb), line = (t, v, c) => '<div class="cmp"><span>' + t + '</span>' + hbar([[v, c]], mx) + '<b>' + v.toFixed(1) + '번</b></div>';
+    dr.innerHTML = '<h3>' + (cd.pct > 0 ? '첫 주보다 ' + cd.pct + '% 줄었어요' : cd.pct < 0 ? '첫 주보다 ' + -cd.pct + '% 늘었어요' : '첫 주와 비슷해요') + '<small>하루 평균</small></h3>' + line('첫 주', cd.ra, 'mute') + line('최근', cd.rb, 'ok');
+  }
+  $('#pat').hidden = $('#whenCard').hidden = $('#logCard').hidden = !n;
   if (!n) { $('#log').innerHTML = ''; return; }
   const by = {}; C.forEach(x => { const r = by[x.trigger] = by[x.trigger] || { n: 0, ok: 0 }; r.n++; if (x.outcome === 'resisted') r.ok++; });
-  $('#patT').innerHTML = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([k, r], i) => '<li><span class="rk">' + (i + 1) + '</span><span class="tn"><b>' + esc(TN[k] || '기타') + '</b><small>' + r.n + '번 중 ' + r.ok + '번 참음</small>' + (S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">행동 정하기</button>' : '') + '</span></li>').join('');
-  const g = Array.from({ length: 7 }, () => Array(6).fill(0));
-  C.forEach(x => { const d = new Date(x.at); g[d.getDay()][Math.floor(d.getHours() / 4)]++; });
-  const mx = Math.max(1, ...g.flat());
-  let hm = '<div class="hm"><span></span>' + HB.map(h => '<span>' + h + '시</span>').join('');
-  [1, 2, 3, 4, 5, 6, 0].forEach(w => { hm += '<span class="hw">' + WD[w] + '</span>' + g[w].map(v => '<span class="hc2" style="--a:' + (v ? (.14 + .56 * v / mx).toFixed(2) : 0) + '">' + (v || '') + '</span>').join(''); });
-  $('#patH').innerHTML = hm + '</div>';
-  let bw = 0, bh = 0; g.forEach((r, w) => r.forEach((v, h) => { if (v > g[bw][bh]) { bw = w; bh = h; } }));
-  $('#insight').textContent = WD[bw] + '요일 ' + bh * 4 + '~' + (bh * 4 + 4) + '시에 가장 자주 흔들렸어요.';
-  $('#log').innerHTML = C.slice(0, 15).map(x => '<li><span class="w">' + esc(fmtShort(x.at)) + '</span><span class="t">' + esc(TN[x.trigger] || '기타') + '</span><span class="' + (x.outcome === 'smoked' ? 'bad' : 'ok') + '">' + (x.outcome === 'smoked' ? '피움' : '참음') + '</span><button class="x" data-act="delc" data-id="' + esc(x.id) + '" aria-label="삭제">×</button></li>').join('');
+  const T = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 5), mx = T[0][1].n;
+  $('#patT').innerHTML = T.map(([k, r]) => '<li><div class="tn"><b>' + esc(TN[k] || '기타') + '</b><span>' + r.n + '번' + (r.ok < r.n ? ' 중 ' + r.ok + '번 참음' : '') + '</span></div>' + hbar([[r.ok, 'ok'], [r.n - r.ok, 'bad']], mx) + (S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">행동 정하기</button>' : '') + '</li>').join('');
+  const { hour, week } = whenCounts(C), WO = [1, 2, 3, 4, 5, 6, 0], ph = peaksOf(hour), pw = peaksOf(WO.map(w => week[w]));
+  // 기록이 적거나 가장 많은 칸이 셋 이상이면 어느 때라고 말하지 않아요
+  if (n < 3 || ph.length > 2) ph.length = 0; if (n < 3 || pw.length > 2) pw.length = 0;
+  $('#whenH').textContent = !ph.length ? '시간대' : ph.map(i => HB[i]).join(', ') + '에 가장 많아요';
+  $('#whenW').textContent = !pw.length ? '요일' : pw.map(i => WD[WO[i]]).join('·') + '요일에 가장 많아요';
+  $('#patH').innerHTML = columns(hour.map((v, i) => ({ ok: v, label: i * 4 + '시', tip: HB[i] + ' ' + v + '번' })), { hot: ph });
+  $('#patW').innerHTML = columns(WO.map(w => ({ ok: week[w], label: WD[w], tip: WD[w] + '요일 ' + week[w] + '번' })), { hot: pw });
+  $('#log').innerHTML = C.slice(0, logAll ? 100 : 5).map(x => '<li><span class="w">' + esc(fmtShort(x.at)) + '</span><span class="t">' + esc(TN[x.trigger] || '기타') + '</span><span class="' + (x.outcome === 'smoked' ? 'bad' : 'ok') + '">' + (x.outcome === 'smoked' ? '피움' : '참음') + '</span><button class="x" data-act="delc" data-id="' + esc(x.id) + '" aria-label="삭제">×</button></li>').join('');
+  const m = $('#logMore'); m.hidden = n <= 5; m.textContent = logAll ? '접기' : '더 보기';
 }
 
 /* ---------- 기록: 달력과 배지 ---------- */
@@ -632,15 +693,17 @@ function dayFree(t0) {
 function renderCal() {
   const now = new Date(); if (!calM) calM = new Date(now.getFullYear(), now.getMonth(), 1);
   const y = calM.getFullYear(), m = calM.getMonth(), days = new Date(y, m + 1, 0).getDate(), tk = todayKey();
-  const smoked = new Set(C.filter(x => x.outcome === 'smoked').map(x => dayKey(x.at))), checked = new Set(S.checkins);
+  const st = dayStates(), cnt = { sm: 0, ck: 0, fr: 0 };
   let h = '<div class="cal-h"><button class="prev" data-act="calMove" data-d="-1" aria-label="이전 달">' + CHEV + '</button><b>' + y + '년 ' + (m + 1) + '월</b><button data-act="calMove" data-d="1" aria-label="다음 달">' + CHEV + '</button></div><div class="cal">' + WD.map(d => '<span class="cw">' + d + '</span>').join('') + '<span></span>'.repeat(calM.getDay());
-  let free = 0, chk = 0;
   for (let d = 1; d <= days; d++) {
-    const t0 = new Date(y, m, d).getTime(), k = dayKey(t0), f = dayFree(t0), sm = smoked.has(k), ck = checked.has(k);
-    if (f && !sm) free++; if (ck) chk++;
-    h += '<span class="cd2 ' + (sm ? 'sm' : f ? 'fr' + (ck ? ' ckd' : '') : t0 > Date.now() ? 'off' : '') + (k === tk ? ' td' : '') + '">' + d + '</span>';
+    const t0 = new Date(y, m, d).getTime(), s = st(t0); if (s in cnt) cnt[s]++;
+    h += '<span class="cd2 ' + (s === 'ck' ? 'fr ckd' : s === '' ? 'off' : s) + (dayKey(t0) === tk ? ' td' : '') + '">' + d + '</span>';
   }
-  $('#calCard').innerHTML = h + '</div><p class="cal-sum">담배 없는 날 <b>' + free + '일</b>, 체크한 날 <b>' + chk + '일</b></p>';
+  $('#calCard').innerHTML = h + '</div><div class="cal-sum"><span class="ck"><i></i>체크한 날<b>' + cnt.ck + '일</b></span><span class="fr"><i></i>담배 없는 날<b>' + (cnt.ck + cnt.fr) + '일</b></span>' + (cnt.sm ? '<span class="sm"><i></i>피운 날<b>' + cnt.sm + '일</b></span>' : '') + '</div>';
+  // 지난 도전과 이번 도전이 이어진 날
+  const A = S.attempts.slice(-4).map(a => ({ s: a.start, d: (a.end - a.start) / DAY })), c = $('#tryCard'), cur = el() / DAY; c.hidden = !A.length || cur < 0; if (c.hidden) return;
+  const all = [{ s: S.quitAt, d: cur, now: true }, ...A.reverse()], best = Math.max(...A.map(a => a.d), (S.best || 0) / DAY), mx = Math.max(...all.map(a => a.d), .01), len = d => d >= 1 ? num(d) + '일' : num(d * 24) + '시간';
+  c.innerHTML = '<h3>이어 온 날<small>' + (cur >= best ? '최고 기록이에요' : '최고 ' + len(best)) + '</small></h3>' + all.map(a => '<div class="cmp' + (a.now ? ' me' : '') + '"><span>' + (a.now ? '이번' : fmtMD(a.s) + ' 시작') + '</span>' + hbar([[Math.max(a.d, mx * .01), a.now ? 'ok' : 'mute']], mx) + '<b>' + len(a.d) + '</b></div>').join('');
 }
 const BADGES = [
   { id: 'd1', days: 1, name: '첫 하루', t: '1' }, { id: 'd3', days: 3, name: '3일', t: '3' }, { id: 'd7', days: 7, name: '1주', t: '7' }, { id: 'd14', days: 14, name: '2주', t: '14' },
@@ -658,6 +721,8 @@ function renderBadges() {
   const e = Math.max(0, el());
   $('#badges').innerHTML = BADGES.map(b => { const on = badgeEarned(b); return '<li class="' + (on ? 'on' : '') + '"><span class="bd" aria-hidden="true">' + (b.t || icon(b.ic)) + '</span><b>' + esc(b.name) + '</b>' + (!on && b.days ? '<small>D-' + Math.ceil(b.days - e / DAY) + '</small>' : '') + '</li>'; }).join('');
   $('#badgeN').textContent = BADGES.length + '개 중 ' + BADGES.filter(badgeEarned).length + '개';
+  const best = Math.max(S.best || 0, e) / DAY, i = BADGES.findIndex(b => b.days && b.days > best), nb = BADGES[i], from = i > 0 ? BADGES[i - 1].days : 0;
+  $('#badgeNext').hidden = !nb; if (nb) $('#badgeNext').innerHTML = '<div class="nx"><span>다음 배지 · ' + esc(nb.name) + '</span><span>' + left(nb.days * DAY - e) + ' 뒤</span></div>' + barHtml((e / DAY - from) / (nb.days - from));
 }
 function checkBadges() {
   if (!S || !S.quitAt) return;
@@ -1088,6 +1153,7 @@ function renderAlarm() {
     risk: '<select class="mini" id="al_risk">' + opt('auto', '자동' + (auto === null ? '' : ' (' + hourText(auto) + ')'), A.riskHour === null) + RISK_HOURS.map(x => opt(x, hourText(x), A.riskHour === x)).join('') + '</select>',
     record: '<select class="mini" id="al_record">' + RECORD_HOURS.map(x => opt(x, hourText(x), A.recordHour === x)).join('') + '</select>'
   };
+  $('#alNoteTodo').hidden = !alList().some(a => a.id === 'todo');
   $('#alRows').innerHTML = alList().map(a => '<label class="row"><span class="rt">' + esc(a.name) + '<small>' + esc(small[a.id]) + '</small></span><input type="checkbox" class="sw" data-al="' + a.id + '"' + (A.on[a.id] ? ' checked' : '') + (alBusy ? ' disabled' : '') + '></label>' +
     (A.on[a.id] && pick[a.id] ? '<label class="row"><span class="rt">' + (a.id === 'risk' ? '자주 흔들리는 시각' : '알림 시각') + '</span>' + pick[a.id] + '</label>' : '')).join('');
   $('#alTest').hidden = !(PLATFORM.testing && alAny());
@@ -1108,7 +1174,7 @@ async function alTest() {
 /* ---------- 이벤트 ---------- */
 const ACTS = {
   tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, qsub: b => { qsub = b.dataset.t; renderQuest(); if (qsub === 'league') lgLoad(); },
-  dq: b => dqTap(b.dataset.id), quest: b => openQuest(b.dataset.id), qClaim: b => claimQuest(b.dataset.id), qGo: b => questGo(b.dataset.go, b.dataset.id), chap: b => { chOpen = chOpen === b.dataset.id ? '' : b.dataset.id; renderQuest(); }, goBody: () => setTab('log', 'body'),
+  dq: b => dqTap(b.dataset.id), quest: b => openQuest(b.dataset.id), qClaim: b => claimQuest(b.dataset.id), qGo: b => questGo(b.dataset.go, b.dataset.id), chap: b => { chOpen = b.dataset.id; renderQuest(); }, goBody: () => setTab('log', 'body'), goCal: () => setTab('log', 'cal'),
   sos: startSos, close: b => closeOv(b.dataset.ov), checkin,
   horizon: b => { horizon = b.dataset.t; renderReward(); },
   buys: () => { renderBuys(); openOv('#buySheet'); },
@@ -1117,9 +1183,10 @@ const ACTS = {
   claim: b => claimStep(b.dataset.id), move: openMove, moveSave: saveMove,
   delMove: b => { S.moves.splice(+b.dataset.i, 1); save(true); renderMoves(); renderReward(); },
   benefit: b => openBenefit(b.dataset.id),
-  lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: openJoin, nick: rollNick, joinGo, leave,
+  lgAll: () => { lgAll = !lgAll; renderLeague(); }, lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: openJoin, nick: rollNick, joinGo, leave,
   lgCheck: () => { if (!checkedToday()) checkin(); else lgSend('check').catch(e => toast(e.message)); },
   lgCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); dqAuto('league'); lgSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderLeague(); }); } },
+  cvSpan: b => { cvSpan = b.dataset.t; cvSel = -1; renderCrav(); }, cvBar: b => { cvSel = cvSel === +b.dataset.i ? -1 : +b.dataset.i; renderCrav(); }, logMore: () => { logAll = !logAll; renderCrav(); },
   cat: b => { cat = b.dataset.c; renderBody(); }, stage: b => openStage(b.dataset.id),
   calMove: b => { calM = new Date(calM.getFullYear(), calM.getMonth() + +b.dataset.d, 1); renderCal(); },
   delc: b => delCraving(b.dataset.id),
@@ -1141,6 +1208,7 @@ const ACTS = {
   tone: b => { S.notify.tone = b.dataset.v; save(true); renderCheerSheet(); renderCheer(); syncPushSoon(); },
   hideInstall: () => { ls.set(IK, '1'); $('#install').hidden = true; }
 };
+{ const m = $('#mChart'); m.addEventListener('pointerdown', moneyScrub); m.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0) moneyScrub(e); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(t, moneyEnd); }
 document.addEventListener('click', e => {
   const link = e.target.closest('a[href]');
   if (link && TOSS) { e.preventDefault(); PLATFORM.openURL(link.href); return; }
