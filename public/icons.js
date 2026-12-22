@@ -29,6 +29,16 @@ const P = {
   book: 'M5 5.5h5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-2H5zM19 5.5h-5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-2h5z',
   save: 'M12 4v10M8 10.5l4 4 4-4M5 19.5h14',
   up: 'M12 15V4.5M8 8l4-4 4 4M5 19.5h14',
+  star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',
+  crown: 'M5 18h14l1.3-9.5-4.6 3L12 5.5l-3.7 6-4.6-3z',
+  lock: 'M8 11V8.5a4 4 0 0 1 8 0V11M6 11h12v8.5H6z',
+  trophy: 'M8 4.5h8v5a4 4 0 0 1-8 0zM8 6H4.8c0 2.8 1.2 4.3 3.4 4.6M16 6h3.2c0 2.8-1.2 4.3-3.4 4.6M12 13.5v3.2M8.5 19.5h7M10 19.5c0-1.6.7-2.8 2-2.8s2 1.2 2 2.8',
+  people: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3.5 19c0-3 2.4-5 5.5-5s5.5 2 5.5 5M15.5 5.5a2.8 2.8 0 0 1 0 5.2M17 14.4c2.1.6 3.5 2.3 3.5 4.6',
+  beer: 'M6 9h9.5v10.5H6zM15.5 11h1.7a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2h-1.7M6 9C4.6 7 6 4.8 8 5.2c1-1.7 4-1.7 4.8 0 2.3-.6 3.7 1.7 2.7 3.8M9.2 12v4.5M12.3 12v4.5',
+  bag: 'M5.5 8.5h13l1 11h-15zM9 11V7.5a3 3 0 0 1 6 0V11',
+  cup: 'M6.5 5h11l-1.3 14.5H7.8zM7.1 11h9.8',
+  stairs: 'M4 19.5h4V15.5h4v-4h4v-4h4',
+  wind: 'M4 10h9.5a2.6 2.6 0 1 0-2.4-3.6M4 13.5h13.2a2.6 2.6 0 1 1-2.4 3.6M4 17h6.5',
   leaf: 'M5 5c8-1 14 2 14 9.5 0 2-.5 3.5-1 4.5C10 20 4 15.5 5 5zM8.5 8.5 19.5 20'
 };
 const BUY_ICON = { onigiri: 'onigiri', kimbap: 'roll', coffee: 'coffee', jjajang: 'bowl', kimchi: 'pot', kalguksu: 'bowl', bibim: 'bowl', naeng: 'bowl', movie: 'ticket', samgye: 'pot', samgyup: 'meat', chicken: 'chicken', bbq2: 'meat', gym: 'gym', buffet: 'cloche', shoes: 'shoes', earbuds: 'earbuds', jeju: 'plane', laptop: 'laptop' };

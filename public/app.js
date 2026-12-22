@@ -5,9 +5,10 @@ import { STEPS, blankLadder, defaultPrice, ladderState, potOf, stepName, nextRew
 import { HORIZONS, basket, CIG_MIN, movedSum, BENEFITS, benefitState } from './rewards.js';
 import { icon, buyIcon } from './icons.js';
 import { ADJ, ANI, nameOf } from './names.js';
+import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEVEL, pickDaily, pruneDays, starsOf } from './quests.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -34,11 +35,11 @@ const SUG = ['숨차지 않게 뛰기', '한 달 십만 원 아끼기', '담배 
 const TODO = [['clinic', '금연클리닉·병원 예약'], ['quitday', '한 번에 0개비로 끊기'], ['toss', '담배·라이터 버리기'], ['pledge', '서약금 맡기기'], ['tell', '주변에 알리기'], ['doctor', '불편한 곳 진료 받기']];
 const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden';
 
-const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['league', '대회', 'flag'], ['log', '기록', 'list'], ['me', '나', 'heart']].filter(t => t[0] !== 'league' || PLATFORM.league);
+const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['quest', '퀘스트', 'flag'], ['log', '기록', 'list'], ['me', '나', 'heart']];
 // 예전 탭 이름과 토스 콘솔에 등록한 화면 주소(home, sos, plan, body, log)를 새 탭으로 이어요
-const OLD = { plan: ['reward'], body: ['log', 'body'], log: ['log', 'crav'], guide: ['me'], sos: ['home'] };
+const OLD = { plan: ['reward'], body: ['log', 'body'], log: ['log', 'crav'], guide: ['me'], sos: ['home'], league: ['quest', 'league'] };
 
-const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [] }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
+const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, quest: blankQuest(), notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
 const norm = d => {
   const b = blank(), o = Object.assign(b, d || {});
   o.reward = Object.assign(blank().reward, o.reward || {});
@@ -55,6 +56,7 @@ const norm = d => {
   o.moves = Array.isArray(o.moves) ? o.moves.filter(m => m && +m.at && +m.amount > 0).map(m => ({ at: +m.at, amount: Math.round(+m.amount) })).slice(-200) : [];
   o.lg = Object.assign(blank().lg, o.lg || {});
   if (!Array.isArray(o.lg.wins)) o.lg.wins = [];
+  o.quest = normQuest(o.quest);
   if (d && d.notify && d.notify.cheersOn === undefined) o.notify.cheersOn = d.notify.dailyHour !== -1;
   // 예전의 보상 하나는 가격이 가장 가까운 사다리 단계로 옮겨요
   if (!o.ladder || !o.ladder.items) {
@@ -68,7 +70,7 @@ const norm = d => {
   return o;
 };
 
-let S = null, C = [], tab = 'home', sub = 'body', cat = 'all', horizon = 'now';
+let S = null, C = [], tab = 'home', sub = 'body', qsub = 'quest', cat = 'all', horizon = 'now';
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
@@ -125,10 +127,7 @@ function renderHome() {
   renderClock();
   const ok = C.filter(x => x.outcome === 'resisted').length;
   $('#stats').innerHTML = [[won(saved()), '지킨 돈'], [num(unsmoked()) + '개비', '안 피움'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
-  // 체크
-  const on = checkedToday(), n = checkStreak(), ck = $('#checkCard');
-  ck.className = 'card check' + (on ? ' on' : ''); ck.setAttribute('aria-pressed', on);
-  ck.innerHTML = '<span class="rt"><b>오늘도 비흡연자</b><small>' + (on ? n + '일 연속 체크했어요' : n ? '누르면 ' + (n + 1) + '일 연속이에요' : '하루에 한 번 눌러요') + '</small></span><span class="ck">' + CHECK + '</span>';
+  renderDay();
   // 보상
   const st = ladSt(), rd = st.find(x => x.ready), nx = st.find(x => !x.done && !x.ready && x.price > 0), pt = pot();
   const cl = $('#claimCard'); cl.hidden = !rd;
@@ -205,7 +204,7 @@ function checkin() {
   if (checkedToday() || el() < 0) return;
   S.checkins.push(todayKey()); S.checkins = S.checkins.slice(-1000); save(true);
   if (navigator.vibrate) navigator.vibrate(12);
-  renderAll(); checkBadges(); syncPushSoon();
+  renderAll(); checkBadges(); afterStars(); syncPushSoon();
   if (S.lg.on) lgSend('check').catch(() => { });
 }
 
@@ -326,6 +325,129 @@ function renderBuys() {
   $('#buyBody').innerHTML = h + '<p class="note" style="margin-top:16px">' + esc(BUY_NOTE) + ' <a href="https://www.price.go.kr/" target="_blank" rel="noopener">참가격</a></p>';
 }
 
+/* ---------- 퀘스트 ---------- */
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
+let chOpen = null, qMap = [];
+const dayDone = () => S.quest.day[todayKey()] || [];
+function questCtx() {
+  const by = {}; for (const x of C) if (x.outcome === 'resisted') by[x.trigger] = (by[x.trigger] || 0) + 1;
+  const e = Math.max(0, el()), best = Math.max(S.best || 0, e), ck = new Set(S.checkins);
+  return {
+    nowDays: e / DAY, bestDays: best / DAY, by, resisted: Object.values(by).reduce((a, x) => a + x, 0), todo: S.todo, reasons: S.reasons.length, note: !!S.note.trim(),
+    breaths: S.quest.breaths, streak: maxCheckStreak(), checkins: S.checkins.length, rewards: S.rewardsDone.length, moves: S.moves.length, unsmoked: cigsAt(best),
+    fullDays: Object.entries(S.quest.day).filter(([k, v]) => v.length === 2 && ck.has(k)).length
+  };
+}
+const questNow = () => qMap = allChapters(questCtx(), S.quest.done);
+const readyList = () => qMap.flatMap(c => c.list).filter(q => q.st === 'ready');
+const got = c => c.list.filter(q => q.st === 'ready').reduce((a, q) => a + q.star, 0);
+const stars = () => starsOf(S.quest, S.checkins.length);
+// 처음 켰을 때: 이미 해낸 것은 조용히 완료로 옮겨요
+function questInit() {
+  if (S.quest.seen) return;
+  questNow(); const l = readyList(); l.forEach(q => S.quest.done[q.id] = Date.now());
+  S.quest.seen = true; S.quest.lv = levelOf(stars()).lv; save(true); checkBadgesQuiet(); renderHome(); renderQuest();
+  if (l.length) toast('이미 깬 퀘스트 ' + l.length + '개를 채워 뒀어요');
+}
+function checkBadgesQuiet() { if (Array.isArray(S.badgesSeen)) { S.badgesSeen = [...new Set([...S.badgesSeen, ...BADGES.filter(badgeEarned).map(b => b.id)])]; renderBadges(); } }
+// 오늘의 퀘스트 두 개는 하루 동안 그대로 두려고 저장해요
+function today2() {
+  const k = todayKey(), q = S.quest;
+  if (!q.today || q.today.k !== k) {
+    const n = {}; C.forEach(x => n[x.trigger] = (n[x.trigger] || 0) + 1);
+    const base = ['coffee', 'meal', 'stress', 'bored', 'morning', 'people'].filter(t => (S.plans[t] || '').trim()), mine = base.filter(t => n[t]).sort((a, b) => n[b] - n[a]).slice(0, 3);
+    q.today = { k, ids: pickDaily(Math.floor(new Date(k + 'T12:00').getTime() / DAY), mine.length ? mine : base, { league: S.lg.on && S.lg.till >= k }) };
+    pruneDays(q); save();
+  }
+  return q.today.ids;
+}
+const dqInfo = id => id.startsWith('p:') ? { title: S.plans[id.slice(2)] || '내 상황 행동 하기', sub: TN[id.slice(2)] } : dailyOf(id) || { title: id };
+function renderDay() {
+  const on = checkedToday(), n = checkStreak(), done = dayDone(), ids = today2(), cnt = (on ? 1 : 0) + done.length;
+  questNow(); const rd = readyList();
+  const row = (attr, ok, title, small, go) => '<button class="row tap q' + (ok ? ' on' : '') + '" ' + attr + ' aria-pressed="' + ok + '"><span class="ck">' + CHECK + '</span><span class="rt"><b>' + esc(title) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' + (go && !ok ? CHEV : '') + '</button>';
+  $('#dayCard').innerHTML = '<div class="day-h"><b>오늘의 퀘스트</b><span class="s3" role="img" aria-label="3개 중 ' + cnt + '개 완료">' + [0, 1, 2].map(i => '<i class="' + (i < cnt ? 'on' : '') + '">' + STAR + '</i>').join('') + '</span></div>' +
+    row('id="checkCard" data-act="checkin"', on, '오늘도 비흡연자', on || n ? n + '일 연속' : '') +
+    ids.map(id => { const d = dqInfo(id); return row('data-act="dq" data-id="' + esc(id) + '"', done.includes(id), d.title, d.sub, d.auto); }).join('') +
+    (rd.length ? '<button class="row tap got" ' + (rd.length === 1 ? 'data-act="qClaim" data-id="' + rd[0].id + '"' : 'data-act="tab" data-t="quest"') + '><i class="gl">' + STAR + '</i><span class="rt"><b>' + esc(rd.length === 1 ? rd[0].title : '깬 퀘스트 ' + rd.length + '개') + '</b></span><span class="go">별 받기</span></button>' : '');
+  tabDot();
+}
+function dqDone(id, on) {
+  const k = todayKey(), l = dayDone().filter(x => x !== id); if (on) l.push(id);
+  if (l.length) S.quest.day[k] = l; else delete S.quest.day[k];
+  save(true); if (on && navigator.vibrate) navigator.vibrate(12);
+  renderHome(); renderQuest(); if (on) afterStars();
+  if (S.lg.on && S.lg.v === 2 && lgV && lgV.joined) lgSend('quest', { n: l.length }).catch(() => { });
+}
+function dqTap(id) {
+  const d = dqInfo(id), on = dayDone().includes(id);
+  if (!d.auto) return dqDone(id, !on);
+  if (on) return;
+  if (d.auto === 'league') setTab('quest', 'league'); else if (d.auto === 'body') setTab('log', 'body'); else if (d.auto === 'reasons') ACTS.reasons(); else startSos();
+}
+function dqAuto(kind) { const id = today2().find(x => (dailyOf(x) || {}).auto === kind); if (id && !dayDone().includes(id)) dqDone(id, true); }
+// 별이 늘었을 때: 레벨이 오르거나 오늘 것을 모두 깼으면 알려요
+function afterStars(msg) {
+  const lv = levelOf(stars()).lv, up = lv > S.quest.lv; if (up) { S.quest.lv = lv; save(true); }
+  const all = !msg && checkedToday() && dayDone().length === 2;
+  const t = [msg, all ? '오늘의 퀘스트를 모두 깼어요' : '', up ? '레벨 ' + lv : ''].filter(Boolean).join(' · '); if (t) toast(t);
+}
+function tabDot() { const b = $('#tabs [data-t=quest]'); if (b) b.classList.toggle('dot1', readyList().length > 0); }
+
+const PX = [34, 66, 84, 66, 38], PH = 80;
+function pathSvg(ch) {
+  let h = '';
+  for (let i = 0; i < ch.list.length - 1; i++) {
+    const x = PX[i], y = i * PH + PH / 2, X = PX[i + 1], Y = y + PH;
+    h += '<path class="' + (ch.list[i].st === 'done' ? 'on' : '') + '" d="M' + x + ' ' + y + 'C' + x + ' ' + (y + PH / 2) + ' ' + X + ' ' + (Y - PH / 2) + ' ' + X + ' ' + Y + '"/>';
+  }
+  return '<svg class="trail" width="120" height="' + PH * ch.list.length + '" aria-hidden="true">' + h + '</svg>';
+}
+const qSmall = q => q.st === 'done' ? '완료' : q.st === 'ready' ? '별 ' + q.star + '개 받기' : q.boss ? left(q.days * DAY - Math.max(0, el())) + ' 남음' : q.need > 1 ? num(q.v) + ' / ' + num(q.need) : '';
+function renderQuest() {
+  const seg = $('#qSeg'); seg.hidden = !PLATFORM.league; if (!PLATFORM.league) qsub = 'quest';
+  seg.innerHTML = segHtml([['quest', '퀘스트'], ['league', '대회']], qsub, 'qsub');
+  $$('[data-qsub]').forEach(v => v.hidden = v.dataset.qsub !== qsub);
+  const l = levelOf(stars());
+  $('#lvCard').innerHTML = '<div class="lv-t"><h2>레벨 ' + l.lv + '</h2><span>' + STAR + num(stars()) + '</span></div><div class="lv-s" role="img" aria-label="별 ' + l.in + '개">' + Array.from({ length: PER_LEVEL }, (_, i) => '<i class="' + (i < l.in ? 'on' : '') + '">' + STAR + '</i>').join('') + '</div><p>다음 레벨까지 별 ' + l.left + '개</p>';
+  questNow();
+  const cur = qMap.find(c => c.list.some(q => q.st === 'ready')) || qMap.filter(c => c.open && !c.clear).pop();
+  if (chOpen === null) chOpen = cur ? cur.id : '';
+  $('#chapters').innerHTML = qMap.map((c, i) => {
+    const o = c.id === chOpen && c.open;
+    return '<section class="group chap' + (c.open ? '' : ' lock') + '"><button class="row' + (c.open ? ' tap' : '') + '" ' + (c.open ? 'data-act="chap" data-id="' + c.id + '" aria-expanded="' + o + '"' : 'disabled') + '><i class="gl' + (c.clear ? ' full' : c.open ? '' : ' off') + '">' + (c.clear ? icon('crown') : c.open ? '<b>' + (i + 1) + '</b>' : icon('lock')) + '</i><span class="rt"><small>' + (i + 1) + '장</small><b>' + esc(c.name) + '</b></span><span class="val' + (!o && got(c) ? ' got2">' + STAR + got(c) : '">' + (c.clear ? '완료' : c.open ? c.n + ' / ' + c.list.length : c.wait + '일 뒤')) + '</span>' + (c.open ? CHEV : '') + '</button>' +
+      (o ? '<div class="qmap">' + pathSvg(c) + c.list.map((q, j) => '<button class="qn ' + q.st + (q.boss ? ' boss' : '') + '" style="--x:' + PX[j] + 'px;--p:' + q.p.toFixed(3) + '" data-act="' + (q.st === 'ready' ? 'qClaim' : 'quest') + '" data-id="' + q.id + '"><span class="nd"><i>' + (q.st === 'ready' ? STAR : icon(q.icon)) + '</i></span><span class="rt">' + (q.boss ? '<em>보스</em>' : '') + '<b>' + esc(q.title) + '</b><small>' + esc(qSmall(q)) + '</small></span></button>').join('') + '</div>' : '') + '</section>';
+  }).join('');
+}
+const findQ = id => { questNow(); for (const [i, c] of qMap.entries()) { const q = c.list.find(x => x.id === id); if (q) return { q, c, i }; } return {}; };
+const GO = { reasons: '이유 적기', note: '한마디 적기', sos: '3분 호흡 열기', reward: '보상 보기', home: '오늘 화면 보기' };
+function openQuest(id) {
+  const { q, c, i } = findQ(id); if (!q) return;
+  $('#qsCh').textContent = (i + 1) + '장 · ' + c.name; $('#qsT').textContent = q.title; $('#qsWhy').textContent = q.why;
+  $('#qsIc').className = 'medal' + (q.st === 'done' ? ' won' : ''); $('#qsIc').innerHTML = icon(q.icon);
+  $('#qsStatus').innerHTML = q.st === 'done' ? '<p>' + fmtDay(S.quest.done[id]) + '에 깼어요</p>' : (q.need > 1 || q.boss ? barHtml(q.p) : '') + '<p>' + esc(q.boss ? fmtDay(S.quitAt + q.days * DAY) + '에 깰 수 있어요' : q.need > 1 ? num(q.v) + ' / ' + num(q.need) : '') + '</p>';
+  const b = $('#qsGo'), self = q.go && q.go.startsWith('done:'); b.hidden = q.st === 'done' || !!q.boss;
+  if (!b.hidden) { b.textContent = self ? '했어요' : GO[q.go]; b.dataset.act = 'qGo'; b.dataset.go = q.go; b.dataset.id = id; }
+  openOv('#questSheet');
+}
+function questGo(go, id) {
+  closeOv('#questSheet');
+  if (go.startsWith('done:')) { S.todo[go.slice(5)] = true; save(true); renderMe(); claimQuest(id); }
+  else if (go === 'sos') startSos(); else if (go === 'reward' || go === 'home') setTab(go); else ACTS[go]();
+}
+function claimQuest(id) {
+  const { q, i } = findQ(id); if (!q || q.st !== 'ready') return;
+  S.quest.done[id] = Date.now(); save(true); if (navigator.vibrate) navigator.vibrate(q.boss ? [20, 60, 40] : 15);
+  questNow(); const clear = qMap[i].clear; if (clear) { chOpen = null; checkBadgesQuiet(); }
+  renderAll();
+  if (!q.boss && !clear) return afterStars(q.title + ' · 별 +' + q.star);
+  const lv = levelOf(stars()).lv, up = lv > S.quest.lv; S.quest.lv = Math.max(lv, S.quest.lv); save(true);
+  $('#clIc').innerHTML = icon('crown'); $('#clStar').innerHTML = STAR.repeat(q.star); $('#clT').textContent = clear ? (i + 1) + '장을 모두 깼어요' : q.won;
+  $('#clText').textContent = q.boss ? q.why : up ? '레벨 ' + lv + '이 됐어요.' : '';
+  $('#clSrc').innerHTML = q.boss ? '출처 · ' + STAGES.find(s => s.id === q.stage).src.map(k => '<a href="' + SOURCES[k].url + '" target="_blank" rel="noopener">' + esc(SOURCES[k].name) + '</a>').join(', ') : '';
+  openOv('#clearSheet');
+}
+
 /* ---------- 대회 ---------- */
 let lgV = null, lgErr = '', lgBusy = false, nick = [0, 0];
 const lgKey = () => S && S.lg.key;
@@ -338,7 +460,8 @@ async function lgCall(opt) {
 function lgApply(v) {
   lgV = v; lgErr = '';
   const me = v.now.list.find(x => x.me), on = v.joined || v.next.joined;
-  if (S.lg.on !== on) { S.lg.on = on; save(true); }
+  const till = v.joined ? v.now.end : '';
+  if (S.lg.on !== on || S.lg.till !== till) { S.lg.on = on; S.lg.till = till; save(true); }
   if (me && me.n >= v.finish && !S.lg.wins.includes(v.now.id)) { S.lg.wins = [...S.lg.wins, v.now.id].slice(-50); save(true); checkBadges(); }
   renderLeague(); renderLeagueCard();
 }
@@ -349,6 +472,7 @@ async function lgLoad() {
     lgApply(v);
     // 오프라인일 때 누른 오늘 체크를 이어서 보내요(서버 날짜가 오늘일 때만)
     if (v.joined && !v.now.checked && v.today === todayKey() && checkedToday()) await lgSend('check');
+    if (lgV.joined && S.lg.v === 2 && lgV.today === todayKey() && lgV.now.quest !== dayDone().length) await lgSend('quest', { n: dayDone().length });
   } catch (e) { lgErr = navigator.onLine === false ? '인터넷에 연결되면 볼 수 있어요' : e.message || '대회 서버에 연결하지 못했어요'; renderLeague(); }
   lgBusy = false;
 }
@@ -360,12 +484,12 @@ async function lgSend(action, extra) {
 const dMD = s => { const p = s.split('-'); return +p[1] + '월 ' + +p[2] + '일'; };
 function renderLeagueCard() {
   const c = $('#leagueCard'), v = lgV; c.hidden = !(v && v.joined); if (c.hidden) return;
-  c.innerHTML = gl(icon('flag')) + '<span class="rt"><em>금연 대회 ' + v.now.day + '일째</em><b>' + v.now.count + '명 중 ' + v.now.on + '명이 금연 중</b></span>' + CHEV;
+  c.innerHTML = gl(icon('trophy')) + '<span class="rt"><em>금연 대회 ' + v.now.day + '일째</em><b>' + v.now.count + '명 중 ' + v.now.on + '명이 금연 중</b></span>' + CHEV;
 }
 function renderLeague() {
   const box = $('#league'), v = lgV; if (!box || !PLATFORM.league) return;
   if (!v) { box.innerHTML = lgErr ? '<section class="card"><p class="cap">' + esc(lgErr) + '</p><button class="btn small tinted" data-act="lgRetry" style="margin-top:12px">다시 시도</button></section>' : '<p class="loading">불러오는 중…</p>'; return; }
-  const rules = '<section class="group">' + [['won', '참가비 없음', '누구나 참가할 수 있어요'], ['leaf', '하루 한 번 체크', v.finish + '일 이상 체크하면 완주'], ['heart', '피웠어도 계속 참가', '다음 날부터 다시 세요']].map(r => '<div class="row">' + gl(icon(r[0])) + '<span class="rt"><b>' + r[1] + '</b><small>' + r[2] + '</small></span></div>').join('') + '</section><p class="note">참가자가 스스로 누른 기록이에요. 검사로 확인한 결과가 아니에요.</p>';
+  const rules = '<section class="group">' + [['won', '참가비 없음', '누구나 참가할 수 있어요'], ['leaf', '하루 한 번 체크', v.finish + '일 이상 체크하면 완주'], ['star', '퀘스트 별로 순위 경쟁', '금연한 날이 같으면 별이 많은 사람이 앞'], ['heart', '피웠어도 계속 참가', '다음 날부터 다시 세어요']].map(r => '<div class="row">' + gl(icon(r[0])) + '<span class="rt"><b>' + r[1] + '</b><small>' + r[2] + '</small></span></div>').join('') + '</section><p class="note">참가자가 스스로 누른 기록이에요. 검사로 확인한 결과가 아니에요.</p>';
   if (!v.joined) {
     const s = v.now.joinOpen ? v.now : v.next, wait = v.next.joined;
     box.innerHTML = '<section class="card lg-hero"><p class="lbl">' + dMD(s.start) + ' ~ ' + dMD(s.end) + '</p><h2>2주 금연 대회</h2><p class="s">' + (s.count ? s.count + '명이 ' + (s === v.now ? '참가하고 있어요' : '신청했어요') : '첫 참가자가 되어 보세요') + '</p>' +
@@ -375,9 +499,9 @@ function renderLeague() {
   const me = v.now.list.find(x => x.me), leftD = v.len - v.now.day;
   box.innerHTML = '<section class="card lg-hero"><p class="lbl">' + dMD(v.now.start) + ' ~ ' + dMD(v.now.end) + '</p><h2>' + v.now.day + '일째' + (leftD ? ', ' + leftD + '일 남았어요' : ', 마지막 날이에요') + '</h2><div class="cnt"><div><b>' + v.now.count + '</b><span>참가</span></div><div><b>' + v.now.on + '</b><span>금연 중</span></div><div><b>' + me.cheers + '</b><span>받은 응원</span></div></div></section>' +
     '<section class="card"><h3>내 체크<small>' + (me.n >= v.finish ? '완주했어요' : me.n + ' / ' + v.finish + '일') + '</small></h3><div class="dots" style="margin-top:0">' + me.days.map((d, i) => '<i class="' + (d ? 'on' : '') + (i + 1 === v.now.day ? ' td' : '') + '"></i>').join('') + '</div>' + (v.now.checked ? '' : '<button class="btn pri wide" data-act="lgCheck" style="margin-top:16px">오늘도 비흡연자</button>') + '</section>' +
-    '<h2 class="sec">함께하는 사람들</h2><section class="group">' + v.now.list.map((x, i) => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n">' + (i + 1) + '</span><span class="rt"><b>' + esc(x.name) + (x.me ? ' (나)' : '') + '</b><small>' + (x.again ? '다시 도전 중 · ' : '') + x.n + '일</small></span>' +
+    '<h2 class="sec">함께하는 사람들</h2><section class="group">' + v.now.list.map((x, i) => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n">' + (x.rank || i + 1) + '</span><span class="rt"><b>' + esc(x.name) + (x.me ? ' (나)' : '') + '</b><small>' + (x.again ? '다시 도전 중 · ' : '') + x.n + '일' + (x.stars ? '<i class="st1">' + STAR + x.stars + '</i>' : '') + '</small></span>' +
       (x.me ? '' : '<button class="hb' + (v.now.cheered.includes(x.id) ? ' on' : '') + '" data-act="lgCheer" data-id="' + x.id + '" aria-label="' + esc(x.name) + ' 응원하기">' + icon('heart') + (x.cheers || '') + '</button>') + '</div>').join('') + '</section>' +
-    '<p class="note">참가자가 스스로 누른 기록이에요. 검사로 확인한 결과가 아니에요.</p><button class="link red" data-act="leave" id="leaveBtn">대회에서 나가기</button>';
+    '<p class="note">금연한 날이 같으면 퀘스트 별이 많은 사람이 앞이에요. 참가자가 스스로 누른 기록이고 검사로 확인한 결과가 아니에요.</p><button class="link red" data-act="leave" id="leaveBtn">대회에서 나가기</button>';
 }
 function rollNick() { nick = [Math.floor(Math.random() * ADJ.length), Math.floor(Math.random() * ANI.length)]; $('#joName').textContent = nameOf(...nick); }
 function openJoin() { if (S.lg.a >= 0) { nick = [S.lg.a, S.lg.b]; $('#joName').textContent = nameOf(...nick); } else rollNick(); $('#joAgree').checked = false; $('#joGo').disabled = true; openOv('#joinSheet'); }
@@ -387,8 +511,9 @@ async function joinGo() {
   if (!S.lg.key) S.lg.key = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   [S.lg.a, S.lg.b] = nick; save(true);
   try {
-    let v = await lgSend('join', { a: nick[0], b: nick[1], agree: true });
+    let v = await lgSend('join', { a: nick[0], b: nick[1], agree: true, v: 2 }); S.lg.v = 2; save(true);
     if (v.joined && checkedToday() && !v.now.checked && v.today === todayKey()) v = await lgSend('check');
+    if (v.joined && dayDone().length) v = await lgSend('quest', { n: dayDone().length });
     closeOv('#joinSheet'); toast(v.joined ? '참가했어요' : dMD(v.next.start) + '에 시작해요');
   } catch (e) { toast(e.message); $('#joGo').disabled = false; }
 }
@@ -422,7 +547,7 @@ function renderBody() {
   $('#lifeNote').innerHTML = esc(LIFE_NOTE.text) + ' (' + LIFE_NOTE.src.map(k => '<a href="' + SOURCES[k].url + '" target="_blank" rel="noopener">' + SOURCES[k].name + '</a>').join(', ') + ')';
 }
 function openStage(id) {
-  const s = STAGES.find(x => x.id === id); if (!s) return;
+  const s = STAGES.find(x => x.id === id); if (!s) return; dqAuto('body');
   const e = el(), st = stageState(s, e), reach = S.quitAt + (st === 'now' ? s.end : s.at), p = st === 'done' ? 1 : stageProgress(s, e);
   $('#stCat').textContent = CATS[s.cat];
   $('#stWhen').textContent = '금연 ' + s.label + (s.end ? '' : ' 뒤');
@@ -522,7 +647,8 @@ const BADGES = [
   { id: 'c7', name: '7일 연속 체크', ic: 'leaf', ok: () => maxCheckStreak() >= 7 },
   { id: 'rw1', name: '첫 보상', ic: 'gift', ok: () => (S.rewardsDone || []).length > 0 },
   { id: 'mv1', name: '첫 저축', ic: 'won', ok: () => S.moves.length > 0 },
-  ...(PLATFORM.league ? [{ id: 'lg1', name: '대회 완주', ic: 'flag', ok: () => S.lg.wins.length > 0 }] : [])
+  ...(PLATFORM.league ? [{ id: 'lg1', name: '대회 완주', ic: 'trophy', ok: () => S.lg.wins.length > 0 }] : []),
+  ...CHAPTERS.map((c, i) => ({ id: 'q' + (i + 1), name: (i + 1) + '장 완료', ic: 'crown', ok: () => c.quests.every(q => S.quest.done[q.id]) }))
 ];
 const badgeEarned = b => b.days ? Math.max(S.best || 0, el()) >= b.days * DAY : b.ok();
 function renderBadges() {
@@ -571,16 +697,17 @@ function renderPledgeStatus() {
 }
 
 /* ---------- 화면 전환 ---------- */
-function renderAll() { if (!S || !S.quitAt) return; renderHome(); renderReward(); renderLeague(); renderLog(); renderMe(); }
+function renderAll() { if (!S || !S.quitAt) return; renderHome(); renderReward(); renderQuest(); renderLeague(); renderLog(); renderMe(); }
 function setTab(t, s, keep) {
   if (!TABS.some(x => x[0] === t)) { const o = OLD[t] || ['home']; t = o[0]; s = s || o[1]; }
-  if (s) sub = s;
+  if (s) setSub(s);
   tab = t; ls.set(TK, t);
   $$('[data-view]').forEach(v => v.hidden = v.dataset.view !== t);
   $('#tabs').innerHTML = TABS.map(x => '<button data-act="tab" data-t="' + x[0] + '"' + (x[0] === t ? ' aria-current="page"' : '') + '>' + icon(x[2]) + '<span>' + x[1] + '</span></button>').join('');
   $('#topT').textContent = TABS.find(x => x[0] === t)[1];
   if (t === 'log') renderLog();
-  if (t === 'league') lgLoad();
+  if (t === 'quest') { chOpen = null; renderQuest(); if (qsub === 'league') lgLoad(); }
+  tabDot();
   if (!keep) window.scrollTo(0, 0);
 }
 const onScroll = () => $('#topbar').classList.toggle('on', window.scrollY > 56 && !$('#app').hidden);
@@ -589,10 +716,11 @@ function show() {
   $('#loading').hidden = true;
   const has = !!(S && S.quitAt);
   $('#setup').hidden = has; $('#app').hidden = !has; $('#nav').hidden = !has;
-  if (has) { renderAll(); setTab(tab); checks(); if (S.lg.on && tab !== 'league') lgLoad(); }
+  if (has) { renderAll(); setTab(tab); checks(); if (S.lg.on && !(tab === 'quest' && qsub === 'league')) lgLoad(); }
   else { if (!$('#s_quit').value) $('#s_quit').value = toLocalInput(Date.now()); renderSetup(); }
 }
-function checks() { checkSeen(); checkFood(); checkBadges(); }
+function checks() { questInit(); checkSeen(); checkFood(); checkBadges(); }
+function setSub(s) { if (s === 'league' || s === 'quest') qsub = PLATFORM.league ? s : 'quest'; else sub = s; }
 function renderSetup() {
   const y = Math.max(0, +$('#s_per').value || 0) * Math.max(0, +$('#s_price').value || 0) / 20 * 365;
   $('#s_year').textContent = won(y);
@@ -615,7 +743,7 @@ function startSos() {
   stopSos(); sosTrig = null; leftS = 180; renderSos(); $('#cd').textContent = '3:00'; openOv('#sos'); requestAnimationFrame(() => breathe(true));
   cdT = setInterval(() => {
     leftS--;
-    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = '잘 버텼어요'; if (navigator.vibrate) navigator.vibrate(200); return; }
+    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = '잘 버텼어요'; if (navigator.vibrate) navigator.vibrate(200); S.quest.breaths++; save(true); dqAuto('sos'); renderHome(); renderQuest(); return; }
     $('#cd').textContent = Math.floor(leftS / 60) + ':' + pad(leftS % 60);
   }, 1000);
 }
@@ -804,7 +932,8 @@ function renderNotify() {
 
 /* ---------- 이벤트 ---------- */
 const ACTS = {
-  tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, goBody: () => setTab('log', 'body'),
+  tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, qsub: b => { qsub = b.dataset.t; renderQuest(); if (qsub === 'league') lgLoad(); },
+  dq: b => dqTap(b.dataset.id), quest: b => openQuest(b.dataset.id), qClaim: b => claimQuest(b.dataset.id), qGo: b => questGo(b.dataset.go, b.dataset.id), chap: b => { chOpen = chOpen === b.dataset.id ? '' : b.dataset.id; renderQuest(); }, goBody: () => setTab('log', 'body'),
   sos: startSos, close: b => closeOv(b.dataset.ov), checkin,
   horizon: b => { horizon = b.dataset.t; renderReward(); },
   buys: () => { renderBuys(); openOv('#buySheet'); },
@@ -815,7 +944,7 @@ const ACTS = {
   benefit: b => openBenefit(b.dataset.id),
   lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: openJoin, nick: rollNick, joinGo, leave,
   lgCheck: () => { if (!checkedToday()) checkin(); else lgSend('check').catch(e => toast(e.message)); },
-  lgCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); lgSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderLeague(); }); } },
+  lgCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); dqAuto('league'); lgSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderLeague(); }); } },
   cat: b => { cat = b.dataset.c; renderBody(); }, stage: b => openStage(b.dataset.id),
   calMove: b => { calM = new Date(calM.getFullYear(), calM.getMonth() + +b.dataset.d, 1); renderCal(); },
   delc: b => delCraving(b.dataset.id),
@@ -823,7 +952,7 @@ const ACTS = {
   sosOk: () => { closeOv('#sos'); toast('잘 버텼어요'); addCraving({ trigger: sosTrig, outcome: 'resisted' }); },
   sosFail: () => { addCraving({ trigger: sosTrig, outcome: 'smoked' }); closeOv('#sos'); slip(); },
   restart, wipe,
-  reasons: () => { renderReasons(); openOv('#reasonSheet'); }, sugReason: b => addReason(b.dataset.v),
+  reasons: () => { dqAuto('reasons'); renderReasons(); openOv('#reasonSheet'); }, sugReason: b => addReason(b.dataset.v),
   delReason: b => { S.reasons.splice(+b.dataset.i, 1); save(true); renderReasons(); syncPushSoon(); },
   note: () => { $('#noteIn').value = S.note || ''; openOv('#noteSheet'); }, plans: openPlans, pledge: openPledge,
   newPledge: () => { S.pledge.broken = false; S.pledge.until = Date.now() + 182 * DAY; save(true); openPledge(); syncPushSoon(); },
@@ -857,7 +986,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'joAgree') { $('#joGo').disabled = !t.checked; return; }
   if (!S) return;
-  if (t.dataset.todo) { S.todo[t.dataset.todo] = t.checked; save(true); }
+  if (t.dataset.todo) { S.todo[t.dataset.todo] = t.checked; save(true); renderHome(); renderQuest(); }
   else if (t.id === 'ladRatio') { lad().ratio = +t.value; save(true); t.blur(); renderAll(); syncPush(); }
   else if (NPREF[t.id]) { S.notify[NPREF[t.id]] = t.checked; save(true); syncPush(); }
   else if (t.id === 'n_tone') { S.notify.tone = t.value; save(true); renderCheer(); syncPush(); }
@@ -883,13 +1012,13 @@ setInterval(() => {
   if (!S || !S.quitAt || $('#app').hidden) return;
   if (tab === 'home') renderClock();
   if (++tick % 30) return;
-  if (tab === 'home') renderHome(); else if (tab === 'reward') renderReward(); else if (tab === 'log') renderLog();
+  if (tab === 'home') renderHome(); else if (tab === 'reward') renderReward(); else if (tab === 'log') renderLog(); else if (tab === 'quest') renderQuest();
   checks();
   if (lastDay !== todayKey()) { lastDay = todayKey(); if (S.lg.on) lgLoad(); }
 }, 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S || !S.quitAt) return;
-  cheerCur = ''; renderAll(); checks(); syncOnOpen(); if (S.lg.on || tab === 'league') lgLoad();
+  cheerCur = ''; renderAll(); checks(); syncOnOpen(); if (S.lg.on || (tab === 'quest' && qsub === 'league')) lgLoad();
   if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { });
 });
 window.addEventListener('online', () => { if (ls.get('quit-push-dirty')) syncPush(); if (S && S.lg.on) lgLoad(); });
@@ -902,8 +1031,8 @@ async function start() {
   const want = new URLSearchParams(location.search).get('tab') || location.pathname.split('/').pop();
   const known = TABS.some(t => t[0] === want) || OLD[want];
   // 저장된 'log'는 예전에도 같은 이름이라 그대로, 주소로 들어온 화면이 먼저예요
-  if (known) { const o = OLD[want]; tab = o ? o[0] : want; if (o && o[1]) sub = o[1]; }
-  else { const t = ls.get(TK) || 'home'; if (TABS.some(x => x[0] === t)) tab = t; else if (OLD[t]) { tab = OLD[t][0]; if (OLD[t][1]) sub = OLD[t][1]; } }
+  if (known) { const o = OLD[want]; tab = o ? o[0] : want; if (o && o[1]) setSub(o[1]); }
+  else { const t = ls.get(TK) || 'home'; if (TABS.some(x => x[0] === t)) tab = t; else if (OLD[t]) { tab = OLD[t][0]; if (OLD[t][1]) setSub(OLD[t][1]); } }
   if (PLATFORM.target === 'web' && isIOS() && !isStandalone() && !ls.get(IK)) $('#install').hidden = false;
   show();
   if (want === 'sos' && S) startSos();

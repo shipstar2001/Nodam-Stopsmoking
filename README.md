@@ -11,6 +11,7 @@ public/                 화면(정적 파일)
   app.js                기능 전체 (기록은 기기 localStorage에 저장)
   stages.js             회복 단계 17개와 알림 시점 (화면과 서버가 같이 씀)
   rewards.js            앞으로 모일 돈, 살 수 있는 조합, 앱 밖에서 받는 혜택
+  quests.js             퀘스트 6장 30개와 오늘의 퀘스트
   icons.js names.js     선 아이콘, 대회 별명 낱말
   platform.js           웹과 토스 미니앱의 차이
   sw.js                 서비스 워커: 오프라인 실행, 푸시 알림 표시
@@ -26,6 +27,7 @@ api/                    Vercel 함수 (알림 서버)
   _lib/                 공용 코드 (plan.js = 알림 계산, 테스트 있음)
 scripts/test-notify.mjs 알림 계산 테스트
 scripts/test-league.mjs 대회 규칙 테스트
+scripts/test-quests.mjs 퀘스트 규칙 테스트
 scripts/dev.mjs         내 컴퓨터에서 화면 미리 보기 (node scripts/dev.mjs)
 toss/                   앱인토스용 빌드
 vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
@@ -193,6 +195,14 @@ Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/li
 - 알림: 응원 알림은 오전 11시·오후 5시·밤 11시로 고정. 밤 11시 알림이 하루 요약이고, 그날 체크를 안 했으면 알려 줘요.
 - 화면의 불필요한 안내 문구 정리
 
+## v2.1에서 바뀐 것
+
+- 퀘스트: 가운데 탭이 퀘스트로 바뀌고 대회는 그 안으로 들어갔어요. 준비, 첫 3일, 2주의 고비, 한 달, 100일, 1년까지 6장이고, 장마다 퀘스트 4개와 보스 1개가 있어요. 내용은 `public/quests.js`에서 고칠 수 있어요.
+- 별과 레벨: 퀘스트는 별 1개, 보스는 별 3개예요. 별 10개마다 레벨이 하나 올라요. 담배를 피웠다고 기록해도 받은 별은 없어지지 않아요.
+- 오늘의 퀘스트: 하루 3개예요. 하나는 가장 자주 흔들린 상황에 정해 둔 행동으로 만들어요.
+- 예전 기록으로 이미 이룬 퀘스트는 업데이트하고 처음 열 때 자동으로 채워져요.
+- 대회 순위: 금연한 날 수로 정하고, 같으면 대회 기간에 오늘의 퀘스트로 받은 별 수(하루 최대 2개)로 정해요. 둘 다 같으면 같은 순위예요. 별 수는 새 동의 문구로 참가한 사람 것만 저장해요.
+
 ## v2.0에서 바뀐 것
 
 - 화면: 오늘·보상·대회·기록·나 다섯 탭. 예전 기록은 그대로 이어져요.
@@ -205,8 +215,8 @@ Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/li
 ```bash
 cd toss
 npm install
-npm run build                                          # 대회 탭 없이
-LEAGUE_API=https://내주소.vercel.app npm run build      # 대회 탭까지
+npm run build                                          # 대회 없이
+LEAGUE_API=https://내주소.vercel.app npm run build      # 대회까지
 ```
 
 `toss/nodaam.ait`가 만들어져요. 대회 서버는 `nodaam` 미니앱 주소에서 오는 요청만 허용해요(`api/league.js`의 `ORIGINS`).

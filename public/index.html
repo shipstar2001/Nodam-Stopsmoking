@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>금연 기록</title>
-<meta name="description" content="금연 시계, 지킨 돈과 보상 계획, 3분 호흡, 회복 단계, 2주 금연 대회.">
+<meta name="description" content="금연 시계, 지킨 돈과 보상 계획, 퀘스트, 3분 호흡, 회복 단계, 2주 금연 대회.">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -50,7 +50,7 @@
         <div class="hring" id="heroRing"></div>
         <div class="stats" id="stats"></div>
       </section>
-      <button class="card check" id="checkCard" data-act="checkin"></button>
+      <section class="group day" id="dayCard"></section>
       <button class="sos-btn" data-act="sos">지금 피우고 싶어요</button>
       <button class="card nav-card" id="nextReward" data-act="tab" data-t="reward"></button>
       <button class="card nav-card" id="leagueCard" data-act="tab" data-t="league" hidden></button>
@@ -78,10 +78,15 @@
       <section class="group" id="rwDone" hidden></section>
     </div>
 
-    <!-- 대회 -->
-    <div class="view" data-view="league" hidden>
-      <div class="lt"><h1>대회</h1></div>
-      <div id="league" class="stack"></div>
+    <!-- 퀘스트 -->
+    <div class="view" data-view="quest" hidden>
+      <div class="lt"><h1>퀘스트</h1></div>
+      <div class="segm" id="qSeg" role="tablist" aria-label="퀘스트와 대회"></div>
+      <div class="stack" data-qsub="quest">
+        <section class="card lv" id="lvCard"></section>
+        <div class="stack" id="chapters"></div>
+      </div>
+      <div class="stack" data-qsub="league" id="league" hidden></div>
     </div>
 
     <!-- 기록 -->
@@ -193,12 +198,29 @@
   <div id="chBody"></div>
 </div></div>
 
+<div class="ov" id="questSheet" hidden role="dialog" aria-modal="true" aria-labelledby="qsT"><div class="ov-in center">
+  <div class="ov-top"><span></span><b id="qsCh"></b><button class="done" data-act="close" data-ov="#questSheet">완료</button></div>
+  <div class="medal" id="qsIc"></div>
+  <h2 class="big-t" id="qsT"></h2>
+  <p class="cap" id="qsWhy"></p>
+  <div class="st-status" id="qsStatus"></div>
+  <button class="btn pri wide big" id="qsGo"></button>
+</div></div>
+
+<div class="ov" id="clearSheet" hidden role="dialog" aria-modal="true" aria-labelledby="clT"><div class="ov-in center clear">
+  <div class="medal won" id="clIc"></div>
+  <p class="cl-star" id="clStar"></p>
+  <h2 class="big-t" id="clT"></h2>
+  <p class="cap" id="clText"></p><p class="note" id="clSrc"></p>
+  <button class="btn pri wide big" data-act="close" data-ov="#clearSheet">계속</button>
+</div></div>
+
 <div class="ov" id="joinSheet" hidden role="dialog" aria-modal="true" aria-labelledby="joT"><div class="ov-in center">
   <div class="ov-top"><button class="done plain" data-act="close" data-ov="#joinSheet">취소</button><b id="joT">대회 참가</b><span></span></div>
   <p class="cap">대회에서 쓸 별명</p>
   <p class="big-t nick" id="joName"></p>
   <button class="btn small tinted" data-act="nick">다른 별명</button>
-  <label class="agree"><input type="checkbox" id="joAgree"><span>다른 참가자에게 별명, 날짜별 금연 체크, 다시 시작 여부가 보이고 대회 서버에 최대 90일 저장되는 데 동의해요. 대회에서 나가면 바로 지워져요.</span></label>
+  <label class="agree"><input type="checkbox" id="joAgree"><span>다른 참가자에게 별명, 날짜별 금연 체크, 퀘스트 별 개수, 다시 시작 여부가 보이고 대회 서버에 최대 90일 저장되는 데 동의해요. 대회에서 나가면 바로 지워져요.</span></label>
   <button class="btn pri wide big" data-act="joinGo" id="joGo" disabled>참가하기</button>
 </div></div>
 
@@ -268,6 +290,7 @@
     <p><b>한 번에 끊기</b> 6개월 금연율 22.0% 대 15.5% (<a href="https://doi.org/10.7326/M14-2805" target="_blank" rel="noopener">Lindson-Hawley 2016</a>).</p>
     <p><b>첫 2주</b> 2주째에 피운 사람의 83~97%가 6개월 뒤 흡연 (<a href="https://doi.org/10.1001/jama.271.8.589" target="_blank" rel="noopener">Kenford 1994</a>).</p>
     <p><b>보상</b> 금전 보상 RR 1.52 (<a href="https://doi.org/10.1002/14651858.CD004307.pub7" target="_blank" rel="noopener">Notley 2025</a>). 서약금 (<a href="https://doi.org/10.1056/NEJMoa1414293" target="_blank" rel="noopener">Halpern 2015</a>).</p>
+    <p><b>퀘스트</b> 게임 요소를 넣은 금연 프로그램 RR 1.91 (6개월 이내), 1.37 (6개월 뒤) (<a href="https://doi.org/10.18332/tid/203937" target="_blank" rel="noopener">Imran Ho 2025</a>).</p>
     <p><b>회복 단계</b> <a href="https://www.who.int/news-room/q-a-detail/health-benefits-of-smoking-cessation" target="_blank" rel="noopener">WHO</a>, <a href="https://www.cdc.gov/tobacco/about/benefits-of-quitting.html" target="_blank" rel="noopener">CDC</a>, <a href="https://www.cancer.gov/about-cancer/causes-prevention/risk/tobacco/withdrawal-fact-sheet" target="_blank" rel="noopener">NCI</a>, <a href="https://www.nhs.uk/better-health/quit-smoking/why-quit-smoking/benefits-of-quitting-smoking/" target="_blank" rel="noopener">NHS</a></p>
     <p>논문은 초록 기준으로 확인했어요.</p>
   </div>

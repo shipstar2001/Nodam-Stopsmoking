@@ -9,7 +9,7 @@ const must = (s, a, b) => { if (!(a instanceof RegExp ? a.test(s) : s.includes(a
 
 await rm(O, { recursive: true, force: true });
 await mkdir(new URL('public/icons/', O), { recursive: true });
-for (const f of ['app.js', 'stages.js', 'buys.js', 'cheers.js', 'ladder.js', 'rewards.js', 'icons.js', 'names.js']) await cp(new URL(f, P), new URL(f, O));
+for (const f of ['app.js', 'stages.js', 'buys.js', 'cheers.js', 'ladder.js', 'rewards.js', 'quests.js', 'icons.js', 'names.js']) await cp(new URL(f, P), new URL(f, O));
 await cp(new URL('icons/icon-192.png', P), new URL('public/icons/icon-192.png', O));
 await writeFile(new URL('platform.js', O), (await readFile(new URL('platform.js', import.meta.url), 'utf8')).replace('__API__', api));
 

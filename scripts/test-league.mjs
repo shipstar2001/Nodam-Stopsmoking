@@ -51,6 +51,19 @@ await assert.rejects(act(db, { action: 'join', key: 'x', a: 0, b: 0, agree: true
 v = await act(db, { action: 'leave', key: B }, t);
 assert.equal(v.joined, false); assert.equal(v.now.count, 1); assert.equal(v.next.count, 0);
 
+// 퀘스트 별: 같은 일수면 별이 많은 사람이 앞, 둘 다 같으면 같은 순위. 예전 동의(v1)로 참가한 사람의 별은 저장하지 않음
+{
+  const d = memdb(), [p, q, r, o] = ['1', '2', '3', '4'].map(key), j = (k, i, v) => act(d, { action: 'join', key: k, a: i, b: i, agree: true, v }, t);
+  await j(p, 1, 2); await j(q, 2, 2); await j(r, 3, 2); await j(o, 4);
+  for (const k of [p, q, r, o]) await act(d, { action: 'check', key: k }, t);
+  await act(d, { action: 'quest', key: q, n: 2 }, t); await act(d, { action: 'quest', key: o, n: 2 }, t);
+  let w = await act(d, { action: 'quest', key: q, n: 1 }, kst('2026-12-23'));
+  assert.deepEqual(w.now.list.map(x => [x.id === uidOf(q), x.stars, x.rank]), [[true, 3, 1], [false, 0, 2], [false, 0, 2], [false, 0, 2]]); assert.equal(w.now.quest, 1);
+  w = await act(d, { action: 'check', key: r }, kst('2026-12-23')); assert.equal(w.now.list[0].id, uidOf(r));
+  await assert.rejects(act(d, { action: 'quest', key: q, n: 9 }, t)); await assert.rejects(act(d, { action: 'quest', key: key('9'), n: 1 }, t));
+  await act(d, { action: 'leave', key: q }, t); assert.ok(!JSON.stringify(await d.hgetall('quit:lg:2026-12-21')).includes(uidOf(q)));
+}
+
 // 보관 기간: 가장 일찍 미리 신청해도 90일을 넘지 않음
 for (const d of ['2026-12-21', '2026-12-24', '2027-01-03']) {
   let ttl = 0; await join({ ...memdb(), expire: async (k, s) => { ttl = s; } }, A, kst(d, 0));

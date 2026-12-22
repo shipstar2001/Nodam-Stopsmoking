@@ -18,7 +18,7 @@ export function season(now, offset = 0) {
 }
 const K = s => 'quit:lg:' + s.id;
 
-// 해시 하나에 시즌 전체를 담아요. m:참가자 d:날짜별 체크 o:피운 날 n:받은 응원 수 c:응원 중복 방지
+// 해시 하나에 시즌 전체를 담아요. m:참가자 d:날짜별 체크 o:피운 날 n:받은 응원 수 c:응원 중복 방지 s:날짜별 퀘스트 별(0~2)
 function board(h, s, uid) {
   const list = [];
   for (const [f, v] of Object.entries(h || {})) {
@@ -27,9 +27,12 @@ function board(h, s, uid) {
     const days = Array.from({ length: LEN }, (_, i) => h['d:' + id + ':' + dateOf(EPOCH + (s.no - 1) * LEN + i)] ? 1 : 0);
     const outAt = out ? Math.round((Date.parse(out) - Date.parse(s.start)) / DAY) : -1;
     const n = days.reduce((a, d, i) => a + (d && i > outAt ? 1 : 0), 0);
-    list.push({ id, name: nameOf(m.a, m.b), at: m.at, days, n, again: !!out, cheers: Number(h['n:' + id]) || 0, me: id === uid });
+    const stars = Array.from({ length: LEN }, (_, i) => Number(h['s:' + id + ':' + dateOf(EPOCH + (s.no - 1) * LEN + i)]) || 0).reduce((a, x) => a + x, 0);
+    list.push({ id, name: nameOf(m.a, m.b), at: m.at, days, n, stars, again: !!out, cheers: Number(h['n:' + id]) || 0, me: id === uid });
   }
-  return list.sort((x, y) => y.n - x.n || x.at - y.at).map(({ at, ...x }) => x);
+  // 금연한 날이 먼저, 같으면 퀘스트 별. 둘 다 같으면 같은 순위예요.
+  list.sort((x, y) => y.n - x.n || y.stars - x.stars || x.at - y.at);
+  return list.map(({ at, ...x }) => ({ ...x, rank: 1 + list.findIndex(y => y.n === x.n && y.stars === x.stars) }));
 }
 
 export async function view(db, uid, now) {
@@ -39,7 +42,7 @@ export async function view(db, uid, now) {
   const mine = A.find(x => x.me), join = cur.joinOpen ? cur : nxt;
   return {
     today, len: LEN, finish: FINISH,
-    now: { ...cur, count: A.length, on: A.filter(x => !x.again).length, list: mine ? A.slice(0, 100) : [], checked: !!(a && uid && a['d:' + uid + ':' + today]),
+    now: { ...cur, count: A.length, on: A.filter(x => !x.again).length, list: mine ? A.slice(0, 100) : [], checked: !!(a && uid && a['d:' + uid + ':' + today]), quest: Number(a && uid && a['s:' + uid + ':' + today]) || 0,
       cheered: mine ? Object.keys(a).filter(f => f.startsWith('c:' + uid + ':') && f.endsWith(today)).map(f => f.split(':')[2]) : [] },
     next: { ...nxt, count: B.length, joined: B.some(x => x.me) },
     joined: !!mine, joinId: join.id
@@ -56,7 +59,7 @@ export async function act(db, b, now) {
     if (b.agree !== true) throw fail(400, '공개 동의가 필요해요');
     const s = cur.joinOpen ? cur : season(now, 1), h = (await db.hgetall(K(s))) || {};
     if (!h['m:' + uid] && Object.keys(h).filter(f => f.startsWith('m:')).length >= MAX) throw fail(409, '이번 대회는 자리가 다 찼어요');
-    await db.hsetnx(K(s), 'm:' + uid, JSON.stringify({ a: b.a, b: b.b, at: now }));
+    await db.hsetnx(K(s), 'm:' + uid, JSON.stringify({ a: b.a, b: b.b, at: now, v: b.v === 2 ? 2 : 1 }));
     // 대회가 끝나고 60일 뒤에 지워져요. 미리 신청해도 90일을 넘지 않아요.
     await db.expire(K(s), Math.ceil(((EPOCH + s.no * LEN + 60) * DAY - KST - now) / 1000));
     return view(db, uid, now);
@@ -72,6 +75,12 @@ export async function act(db, b, now) {
   }
   if (!joined) throw fail(404, '이번 대회에 참가하고 있지 않아요');
   if (b.action === 'check') await db.hsetnx(K(cur), 'd:' + uid + ':' + today, 1);
+  else if (b.action === 'quest') {
+    // 별 공개에 동의하고 참가한 사람(v2)만 저장해요
+    const m = h['m:' + uid], v = (typeof m === 'string' ? JSON.parse(m) : m).v;
+    if (![0, 1, 2].includes(b.n)) throw fail(400, '퀘스트 수가 올바르지 않아요');
+    if (v === 2) await db.hset(K(cur), { ['s:' + uid + ':' + today]: b.n });
+  }
   else if (b.action === 'slip') await db.hset(K(cur), { ['o:' + uid]: today });
   else if (b.action === 'cheer') {
     if (typeof b.to !== 'string' || b.to === uid || !h['m:' + b.to]) throw fail(400, '응원할 수 없는 참가자예요');
