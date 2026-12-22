@@ -47,7 +47,7 @@ button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit;-web
 .group{background:var(--card);border-radius:22px;overflow:hidden}
 .group.in{background:var(--fill);border-radius:16px;margin-top:14px}
 .row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;position:relative;color:inherit;text-decoration:none}
-.row+.row::before,.rows li+li::before,.stages li+li::before,.todo li+li::before{content:"";position:absolute;top:0;right:0;left:16px;border-top:.5px solid var(--sep)}
+.row+.row::before,.rows li+li::before,.stages li+li::before{content:"";position:absolute;top:0;right:0;left:16px;border-top:.5px solid var(--sep)}
 .row:has(.gl)+.row:has(.gl)::before{left:62px}
 .row.tap:active{background:var(--fill)}
 .row>span:first-child{flex:none}
@@ -121,6 +121,8 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 .nav-card .gl{width:44px;height:44px;border-radius:13px}.nav-card .gl .ic{width:26px;height:26px}
 .nav-card .rt small{font-size:15px}.nav-card .rt b{font-weight:600}.nav-card .rt em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink2)}
 .bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--g);transition:width .5s}
+.ask{display:flex;gap:12px;padding-right:10px}.ask .rt{flex:1;min-width:0}.ask .x{margin-left:-6px}
+#alarmSheet .row .rt{flex:1;min-width:0}#alarmSheet .note{margin-top:12px}#alarmSheet .btn{margin-top:18px}
 .nav-card .bar{grid-column:2/4;margin-top:10px}
 .claim{display:flex;align-items:center;gap:14px;background:var(--g);color:var(--on)}
 .claim .gl{background:rgba(255,255,255,.2);color:inherit;width:44px;height:44px;border-radius:13px}.claim .rt b{font-weight:600}.claim .rt small{color:inherit;opacity:.85;font-size:15px}.claim .chev{color:inherit}
@@ -220,7 +222,11 @@ li.now .dot{border-color:var(--g);background:radial-gradient(var(--g) 0 32%,tran
 .cd2.fr{background:var(--gs);color:var(--g)}.cd2.fr.ckd{background:var(--g);color:var(--on)}.cd2.sm{background:var(--cs);color:var(--c)}.cd2.td{box-shadow:inset 0 0 0 1.8px var(--ink)}.cd2.off{color:var(--ink3)}
 .cal-sum{font-size:15px;color:var(--ink2);margin-top:12px}.cal-sum b{color:var(--ink);font-weight:600}
 .badges{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px}.badges li{display:grid;justify-items:center;text-align:center;gap:2px}.badges .bd{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-family:var(--num);font-weight:700;font-size:17px;letter-spacing:-.04em;background:var(--fill);color:var(--ink3);margin-bottom:4px}.badges .on .bd{background:linear-gradient(150deg,var(--g2),var(--g));color:var(--on)}.badges b{font-size:13px;font-weight:500;line-height:1.25}.badges small{font-size:12px;color:var(--ink2)}
-.todo li{position:relative}.todo li+li::before{left:54px}.todo label{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;cursor:pointer}.todo input:checked+span{color:var(--ink2)}
+.tk{padding:0;gap:0}.tk .ckb{flex:none;display:grid;place-items:center;width:58px;min-height:56px}.tk .tkb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px 8px 0;text-align:left}.tk .tkb>.ck{margin-left:16px}.tk .x{margin-right:6px}
+.tk .ck{width:26px;height:26px;border-width:1.8px}.tk+.row::before,.todo-card .tk+.tk::before{left:58px}.tk .rt b{overflow-wrap:anywhere}.val.late{color:var(--c)}
+.add{gap:16px}.task .row .rt,#todoDone .rt{flex:1;min-width:0}.task a.btn{color:inherit;text-decoration:none}.add .rt b{color:var(--g);font-weight:600}.plus{flex:none;width:26px;height:26px;border-radius:50%;background:var(--g);position:relative}.plus::before,.plus::after{content:"";position:absolute;left:7px;right:7px;top:12px;height:2px;border-radius:1px;background:var(--on)}.plus::after{transform:rotate(90deg)}
+.task{display:grid;gap:14px;padding-top:4px}.task>*{margin:0!important}.task h3{font-size:15px;font-weight:600;padding:4px 4px 0}.task .chips{margin-top:-4px!important}.task .link.red{color:var(--c);font-size:15px}
+.big-in{width:100%;border:0;background:none;padding:0 4px;min-height:44px;font-size:24px;font-weight:700;letter-spacing:-.03em;outline:none}.bubble{background:var(--fill);border-radius:18px;padding:13px 16px;font-size:16px;line-height:1.45}
 
 /* 시트 */
 .ov{position:fixed;inset:0;z-index:20;background:var(--scrim);display:grid;place-items:end center;animation:fade .2s}

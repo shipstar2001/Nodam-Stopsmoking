@@ -12,6 +12,8 @@ public/                 화면(정적 파일)
   stages.js             회복 단계 17개와 알림 시점 (화면과 서버가 같이 씀)
   rewards.js            앞으로 모일 돈, 살 수 있는 조합, 앱 밖에서 받는 혜택
   quests.js             퀘스트 6장 30개와 오늘의 퀘스트
+  alarms.js             토스 푸시 알림 다섯 가지의 문구와 발송 코드
+  tasks.js              할 일: 준비 할 일 여섯 가지, 반복, 시각 알림 규칙
   icons.js names.js     선 아이콘, 대회 별명 낱말
   platform.js           웹과 토스 미니앱의 차이
   sw.js                 서비스 워커: 오프라인 실행, 푸시 알림 표시
@@ -23,11 +25,14 @@ api/                    Vercel 함수 (알림 서버)
   unsubscribe.js        알림 해제
   test.js               테스트 알림
   league.js             2주 금연 대회 (참가·체크·응원·나가기)
+  alarm.js              토스 푸시 알림 켜기·끄기·상태 받기
   cron.js               15분마다 실행돼 보낼 알림을 계산하고 보냄
-  _lib/                 공용 코드 (plan.js = 알림 계산, 테스트 있음)
+  _lib/                 공용 코드 (plan.js = 웹 알림 계산, alarm.js = 토스 알림 계산, toss.js = 토스 서버 호출, cors.js = 허용하는 주소)
 scripts/test-notify.mjs 알림 계산 테스트
 scripts/test-league.mjs 대회 규칙 테스트
 scripts/test-quests.mjs 퀘스트 규칙 테스트
+scripts/test-alarm.mjs  토스 알림 규칙 테스트 (뒤에 show를 붙이면 한 달 치 알림을 보여 줌)
+scripts/test-tasks.mjs  할 일 규칙 테스트
 scripts/dev.mjs         내 컴퓨터에서 화면 미리 보기 (node scripts/dev.mjs)
 toss/                   앱인토스용 빌드
 vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
@@ -195,6 +200,48 @@ Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/li
 - 알림: 응원 알림은 오전 11시·오후 5시·밤 11시로 고정. 밤 11시 알림이 하루 요약이고, 그날 체크를 안 했으면 알려 줘요.
 - 화면의 불필요한 안내 문구 정리
 
+## v2.2에서 바뀐 것
+
+할 일이 체크 여섯 줄에서 목록으로 바뀌고, 토스 미니앱에 푸시 알림이 생겼어요.
+
+### 할 일
+
+- 준비 할 일 여섯 가지에 세부 항목이 있어요. 모두 체크하면 할 일도 끝나요. 내용은 `public/tasks.js`의 `GUIDES`에서 고칠 수 있어요.
+- 할 일마다 날짜, 시각, 메모를 적고, 직접 만든 할 일은 매일·평일·매주 반복할 수 있어요.
+- 금연클리닉과 병원은 장소와 예약한 날을 적고, 다녀온 날을 방문 기록으로 남겨요.
+- 오늘 할 일과 날짜가 지난 할 일은 오늘 탭에도 나와요.
+- 예전에 체크한 할 일은 끝낸 할 일로 옮겨져요. '한 번에 0개비로 끊기'는 앱을 시작하면 이미 한 일이라 뺐어요.
+- 시각을 정한 할 일은 웹앱과 토스 앱에서 모두 알림을 받을 수 있어요. 알림을 켠 할 일의 이름과 시각만 서버에 저장돼요.
+
+### 토스 푸시 알림
+
+| 알림 | 언제 |
+| --- | --- |
+| 고비 시간 | 흡연 욕구가 가장 잦은 시각 15분 전. 처음 2주는 매일, 그 뒤에는 최근 3일 안에 흡연 욕구를 기록했을 때만 |
+| 금연 단계 | 1·3·7·14·30·42·100·200·365일 |
+| 보상 달성 | 다음 보상의 날짜와 금액이 모두 채워졌을 때 |
+| 오늘 기록 | 고른 시각까지 그날 기록이 없을 때만 |
+| 할 일 | 할 일마다 정한 시각 |
+
+- 알림마다 토스 동의 화면에서 동의한 사람에게만 보내요. 할 일을 뺀 네 가지는 합쳐서 하루에 두 개까지이고, 두 시간 안에는 다시 보내지 않아요.
+- 앱을 3일 동안 열지 않으면 고비 시간과 오늘 기록을 멈추고, 30일 동안 열지 않으면 모두 멈춰요.
+- 서버에 저장되는 것: 토스 식별키, 금연 시작 시각, 고비 시각과 상황, 마지막 기록 날짜, 마지막 흡연 욕구 시각, 다음 보상의 이름과 예상 시각, 알림을 켠 할 일의 이름과 시각, 앱을 연 시각, 보낸 알림 기록. 모두 끄면 바로, 앱을 90일 동안 열지 않으면 자동으로 지워져요.
+
+### 토스 푸시 알림 켜기
+
+1. 앱인토스 콘솔에서 알림 다섯 가지를 등록하고 승인을 받아요. 문구는 `public/alarms.js`와 같아야 해요.
+2. 콘솔의 **개발 → mTLS 인증서**에서 인증서를 받아 Vercel 환경 변수에 넣어요.
+
+```bash
+npx vercel env add TOSS_MTLS_CERT production < 받은이름_public.crt
+npx vercel env add TOSS_MTLS_KEY production < 받은이름_private.key
+```
+
+3. 승인받은 발송 코드를 `public/alarms.js`의 `code`에 넣어요. 비워 둔 알림은 앱에 나오지 않아요.
+4. `npx vercel --prod`로 배포하고, `APP_API=https://내주소.vercel.app`를 붙여 토스 파일을 다시 만들어요.
+
+인증서 파일은 저장소나 `public/` 폴더에 넣지 마세요. 인증서에는 만료일이 있으니 콘솔에서 확인하고 그 전에 새로 받아 바꿔요.
+
 ## v2.1에서 바뀐 것
 
 - 퀘스트: 가운데 탭이 퀘스트로 바뀌고 대회는 그 안으로 들어갔어요. 준비, 첫 3일, 2주의 고비, 한 달, 100일, 1년까지 6장이고, 장마다 퀘스트 4개와 보스 1개가 있어요. 내용은 `public/quests.js`에서 고칠 수 있어요.
@@ -215,8 +262,8 @@ Vercel 스케줄 한도: [Schedules Limits](https://vercel.com/docs/schedules/li
 ```bash
 cd toss
 npm install
-npm run build                                          # 대회 없이
-LEAGUE_API=https://내주소.vercel.app npm run build      # 대회까지
+npm run build                                       # 대회와 알림 없이
+APP_API=https://내주소.vercel.app npm run build      # 대회와 알림까지
 ```
 
-`toss/nodaam.ait`가 만들어져요. 대회 서버는 `nodaam` 미니앱 주소에서 오는 요청만 허용해요(`api/league.js`의 `ORIGINS`).
+`toss/nodaam.ait`가 만들어져요. 대회와 알림 서버는 앱인토스 주소 가운데 `nodaam` 미니앱에서 오는 요청만 허용해요(`api/_lib/cors.js`).

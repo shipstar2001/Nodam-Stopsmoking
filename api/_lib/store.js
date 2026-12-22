@@ -28,3 +28,13 @@ export async function delSub(id) {
 export async function countSubs() {
   return redis().hlen(KEY);
 }
+
+// 토스 푸시 알림 저장소. 보낼 시각으로 정렬한 목록에서 때가 된 사람만 꺼내요.
+export const alarmDb = () => {
+  const r = redis();
+  return {
+    hgetall: k => r.hgetall(k), hset: (k, o) => r.hset(k, o), hdel: (k, ...f) => r.hdel(k, ...f), del: k => r.del(k), expire: (k, s) => r.expire(k, s),
+    zadd: (k, at, id) => r.zadd(k, { score: at, member: id }), zrem: (k, id) => r.zrem(k, id), zcard: k => r.zcard(k),
+    zdue: (k, now, n) => r.zrange(k, 0, now, { byScore: true, offset: 0, count: n })
+  };
+};

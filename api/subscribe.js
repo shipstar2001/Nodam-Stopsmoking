@@ -1,6 +1,7 @@
 import { idFor, getSub, putSub, countSubs } from './_lib/store.js';
 import { validSubscription, json, body } from './_lib/push.js';
 import { lastPassed } from './_lib/plan.js';
+import { cleanReminders, markReminders } from '../public/tasks.js';
 
 const MAX_SUBS = 10; // 개인용이라 기기 10대까지만
 
@@ -36,6 +37,7 @@ export async function POST(request) {
   const prefs = b.prefs || {};
   const opened = Number(b.openedAt);
   const lastOpen = Number.isFinite(opened) && opened <= now + 60000 ? Math.max(opened, prev ? Number(prev.lastOpen) || 0 : 0) : (prev ? prev.lastOpen : now);
+  const todos = cleanReminders(b.todos);
   const rec = {
     subscription: { endpoint: b.subscription.endpoint, keys: { p256dh: b.subscription.keys.p256dh, auth: b.subscription.keys.auth } },
     quitAt,
@@ -64,6 +66,9 @@ export async function POST(request) {
     cheerRecent: prev && Array.isArray(prev.cheerRecent) ? prev.cheerRecent.slice(-40) : [],
     lastCheerCat: prev ? prev.lastCheerCat || '' : '',
     lastReward: prev ? prev.lastReward || null : null,
+    todos,
+    // 앱을 연 때까지 지난 할 일 시각은 화면에서 봤으니 다시 알리지 않아요
+    lastTodo: markReminders(todos, prev && prev.lastTodo, now),
     lastOpen,
     checkedDay: /^\d{4}-\d{2}-\d{2}$/.test(String(b.checkedDay || '')) ? String(b.checkedDay) : (prev ? prev.checkedDay || '' : ''),
     lastNudge: prev ? prev.lastNudge || 0 : 0,

@@ -2,6 +2,7 @@
 import { milestones, STAGES, DAY, won, savedAt, equivText } from '../../public/stages.js';
 import { cheerPool, pickCheer, cheerTitle } from '../../public/cheers.js';
 import { rewardProgress } from '../../public/ladder.js';
+import { dueReminders, markReminders, reminderText } from '../../public/tasks.js';
 
 const MS = milestones();
 
@@ -63,6 +64,10 @@ export function plan(sub, now) {
   const lp = localParts(now, sub.tz);
   const day = Math.floor(e / DAY) + 1;
   const m = money(sub, e);
+
+  // 0) 시각을 정한 할 일
+  const td = dueReminders(sub.todos, sub.lastTodo, now);
+  if (td.length) out.push({ tag: 'todo', title: reminderText(td), body: '지금 할 시간이에요.', patch: { lastTodo: { ...sub.lastTodo, ...markReminders(td, sub.lastTodo, now) } } });
 
   // 1) 회복 단계·기념일
   if (p.milestones !== false) {

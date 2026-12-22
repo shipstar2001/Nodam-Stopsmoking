@@ -6,9 +6,11 @@ import { HORIZONS, basket, CIG_MIN, movedSum, BENEFITS, benefitState } from './r
 import { icon, buyIcon } from './icons.js';
 import { ADJ, ANI, nameOf } from './names.js';
 import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEVEL, pickDaily, pruneDays, starsOf } from './quests.js';
+import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
+import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -32,21 +34,20 @@ const TRIG = [['meal', '식사 후'], ['coffee', '커피'], ['alcohol', '술자�
 const TN = Object.fromEntries(TRIG);
 const DEF_PLANS = { meal: '바로 일어나서 양치', coffee: '실내에서 마시기', alcohol: '흡연자 따라 나가지 않기', stress: '3분 숨쉬기', morning: '물 한 컵, 바로 씻기', bored: '10분 걷기', people: '"끊었어요" 말하고 자리 옮기기' };
 const SUG = ['숨차지 않게 뛰기', '한 달 십만 원 아끼기', '담배 냄새 없애기', '소중한 사람과 오래 건강하게'];
-const TODO = [['clinic', '금연클리닉·병원 예약'], ['quitday', '한 번에 0개비로 끊기'], ['toss', '담배·라이터 버리기'], ['pledge', '서약금 맡기기'], ['tell', '주변에 알리기'], ['doctor', '불편한 곳 진료 받기']];
 const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden';
 
 const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['quest', '퀘스트', 'flag'], ['log', '기록', 'list'], ['me', '나', 'heart']];
 // 예전 탭 이름과 토스 콘솔에 등록한 화면 주소(home, sos, plan, body, log)를 새 탭으로 이어요
 const OLD = { plan: ['reward'], body: ['log', 'body'], log: ['log', 'crav'], guide: ['me'], sos: ['home'], league: ['quest', 'league'] };
 
-const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, quest: blankQuest(), notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
+const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, tasks: [], seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, quest: blankQuest(), alarm: { on: { risk: false, stage: false, reward: false, record: false, todo: false }, riskHour: null, recordHour: 20, hide: false }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
 const norm = d => {
   const b = blank(), o = Object.assign(b, d || {});
   o.reward = Object.assign(blank().reward, o.reward || {});
   o.pledge = Object.assign(blank().pledge, o.pledge || {});
   o.plans = Object.assign({ ...DEF_PLANS }, o.plans || {});
   o.notify = Object.assign(blank().notify, o.notify || {});
-  o.todo = o.todo || {};
+  o.todo = o.todo || {}; o.tasks = normTasks(o.tasks, o.todo);
   o.note = typeof o.note === 'string' ? o.note.slice(0, 120) : '';
   o.rewardsDone = Array.isArray(o.rewardsDone) ? o.rewardsDone.slice(-50) : [];
   o.reasons = Array.isArray(o.reasons) ? o.reasons.map(String).slice(0, 10) : [];
@@ -57,6 +58,8 @@ const norm = d => {
   o.lg = Object.assign(blank().lg, o.lg || {});
   if (!Array.isArray(o.lg.wins)) o.lg.wins = [];
   o.quest = normQuest(o.quest);
+  o.alarm = Object.assign(blank().alarm, o.alarm || {});
+  o.alarm.on = Object.assign(blank().alarm.on, o.alarm.on || {});
   if (d && d.notify && d.notify.cheersOn === undefined) o.notify.cheersOn = d.notify.dailyHour !== -1;
   // 예전의 보상 하나는 가격이 가장 가까운 사다리 단계로 옮겨요
   if (!o.ladder || !o.ladder.items) {
@@ -137,7 +140,7 @@ function renderHome() {
   // 몸
   const cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop(), nb = nextStage(e);
   $('#bodyCard').innerHTML = gl(icon('health')) + '<span class="rt"><em>지금 몸은</em><b>' + esc(cur ? cur.title : '회복을 준비하고 있어요') + '</b>' + (nb ? '<small>' + esc(left(nb.at - e) + ' 뒤 · ' + nb.title) + '</small>' : '') + '</span>' + CHEV;
-  renderLeagueCard(); renderCheer();
+  renderLeagueCard(); renderCheer(); renderAlarmAsk(); renderTodoCard();
 }
 
 /* 응원 문구: 내 기록으로 만든 문구를 넘겨 가며 봐요(알림과 같은 생성기) */
@@ -204,7 +207,7 @@ function checkin() {
   if (checkedToday() || el() < 0) return;
   S.checkins.push(todayKey()); S.checkins = S.checkins.slice(-1000); save(true);
   if (navigator.vibrate) navigator.vibrate(12);
-  renderAll(); checkBadges(); afterStars(); syncPushSoon();
+  renderAll(); checkBadges(); afterStars(); syncPushSoon(); syncAlarm();
   if (S.lg.on) lgSend('check').catch(() => { });
 }
 
@@ -427,12 +430,12 @@ function openQuest(id) {
   $('#qsIc').className = 'medal' + (q.st === 'done' ? ' won' : ''); $('#qsIc').innerHTML = icon(q.icon);
   $('#qsStatus').innerHTML = q.st === 'done' ? '<p>' + fmtDay(S.quest.done[id]) + '에 깼어요</p>' : (q.need > 1 || q.boss ? barHtml(q.p) : '') + '<p>' + esc(q.boss ? fmtDay(S.quitAt + q.days * DAY) + '에 깰 수 있어요' : q.need > 1 ? num(q.v) + ' / ' + num(q.need) : '') + '</p>';
   const b = $('#qsGo'), self = q.go && q.go.startsWith('done:'); b.hidden = q.st === 'done' || !!q.boss;
-  if (!b.hidden) { b.textContent = self ? '했어요' : GO[q.go]; b.dataset.act = 'qGo'; b.dataset.go = q.go; b.dataset.id = id; }
+  if (!b.hidden) { b.textContent = self ? '할 일 열기' : GO[q.go]; b.dataset.act = 'qGo'; b.dataset.go = q.go; b.dataset.id = id; }
   openOv('#questSheet');
 }
 function questGo(go, id) {
   closeOv('#questSheet');
-  if (go.startsWith('done:')) { S.todo[go.slice(5)] = true; save(true); renderMe(); claimQuest(id); }
+  if (go.startsWith('done:')) openTask(go.slice(5));
   else if (go === 'sos') startSos(); else if (go === 'reward' || go === 'home') setTab(go); else ACTS[go]();
 }
 function claimQuest(id) {
@@ -452,7 +455,7 @@ function claimQuest(id) {
 let lgV = null, lgErr = '', lgBusy = false, nick = [0, 0];
 const lgKey = () => S && S.lg.key;
 async function lgCall(opt) {
-  const r = await fetch(PLATFORM.api + '/api/league', opt); let d = null;
+  const r = await fetch(PLATFORM.api + '/api/league', opt).catch(() => { throw new Error('대회 서버에 연결하지 못했어요'); }); let d = null;
   try { d = await r.json(); } catch (e) { }
   if (!r.ok || !d || !d.now) throw new Error(d && d.error || '대회 서버에 연결하지 못했어요');
   return d;
@@ -679,8 +682,8 @@ function renderMe() {
     rowBtn('note', 'note', '흔들릴 때의 나에게', S.note, S.note ? '' : '적기') +
     rowBtn('plans', 'list', '상황별 행동', '', TRIG.filter(t => S.plans[t[0]]).length + '개') +
     rowBtn('pledge', 'won', '서약금', ps === 'none' ? '' : won(P.amount) + ' · ' + P.holder, ps === 'none' ? '걸기' : ps === 'active' ? left(P.until - Date.now()) + ' 남음' : ps === 'done' ? '돌려받기' : '어겼어요');
-  $('#todo').innerHTML = TODO.map(t => '<li><label><input type="checkbox" data-todo="' + t[0] + '"' + (S.todo[t[0]] ? ' checked' : '') + '><span>' + esc(t[1]) + '</span></label></li>').join('');
-  $('#meSet').innerHTML = rowBtn('settings', 'gear', '금연 정보', '하루 ' + S.perDay + '개비 · 한 갑 ' + won(S.price)) + (TOSS ? '' : rowBtn('notify', 'bell', '알림', '', S.notify.on ? '켜짐' : '꺼짐')) +
+  renderTodos();
+  $('#meSet').innerHTML = rowBtn('settings', 'gear', '금연 정보', '하루 ' + S.perDay + '개비 · 한 갑 ' + won(S.price)) + (TOSS ? (alList().length ? rowBtn('alarm', 'bell', '알림', '', alAny() ? '켜짐' : '꺼짐') : '') : rowBtn('notify', 'bell', '알림', '', S.notify.on ? '켜짐' : '꺼짐')) +
     rowBtn('exportData', 'up', '기록 내보내기') + rowBtn('openImport', 'save', '기록 가져오기') + rowBtn('sources', 'book', '근거');
   $('#ver').textContent = '버전 ' + APP_VERSION;
 }
@@ -694,6 +697,93 @@ function openPledge() { $('#plAmt').value = S.pledge.amount || ''; $('#plWho').v
 function renderPledgeStatus() {
   const st = pledgeState(), P = S.pledge;
   $('#plStatus').innerHTML = st === 'none' ? '' : st === 'active' ? '<span class="pill ok">' + esc(left(P.until - Date.now())) + ' 남았어요</span>' : st === 'done' ? '<span class="pill ok">지켰어요. 돌려받으세요</span>' : '<span class="pill bad">서약을 어겼어요</span> <button class="btn small" data-act="newPledge">새 서약</button>';
+}
+
+/* ---------- 할 일 ---------- */
+let tkId = '', tkNew = false, tkAll = false, tkDel = false;
+const taskOf = id => S.tasks.find(t => t.id === id), tkName = t => t.title || (guideOf(t.id) || {}).title || '';
+const timeText = v => { const [h, m] = v.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (m ? ' ' + m + '분' : ''); };
+const dayGap = key => Math.round((Date.parse(key) - Date.parse(todayKey())) / DAY);
+const dayText = key => { const d = dayGap(key); return d === 0 ? '오늘' : d === 1 ? '내일' : d < 0 ? -d + '일 지남' : fmtDay(fromDateInput(key)); };
+function taskSmall(t) {
+  const on = t.steps.filter(s => s.on).length, st = streakOf(t, todayKey());
+  return [t.rep ? REPEATS[t.rep] : '', t.time && !t.doneAt ? timeText(t.time) : '', st > 1 ? st + '번 연속' : '', on < t.steps.length && !t.doneAt ? on + ' / ' + t.steps.length : '', t.visits.length ? '방문 ' + t.visits.length + '번' : '', t.date && t.place ? t.place : ''].filter(Boolean).join(' · ');
+}
+function taskRow(t) {
+  const key = todayKey(), done = isDone(t, key), k = done ? '' : nextKey(t, key), sm = taskSmall(t);
+  return '<div class="row q tk' + (done ? ' on' : '') + '"><button class="ckb" data-act="tkCheck" data-id="' + esc(t.id) + '" aria-pressed="' + done + '" aria-label="' + esc(tkName(t)) + ' 완료"><span class="ck">' + CHECK + '</span></button><button class="tkb" data-act="task" data-id="' + esc(t.id) + '"><span class="rt"><b>' + esc(tkName(t)) + '</b>' + (sm ? '<small>' + esc(sm) + '</small>' : '') + '</span>' +
+    (k ? '<span class="val' + (dayGap(k) < 0 ? ' late' : '') + '">' + esc(dayText(k)) + '</span>' : '') + CHEV + '</button></div>';
+}
+const taskList = () => { const pl = taskOf('pledge'); if (pl && !pl.doneAt && pledgeState() !== 'none') { pl.doneAt = Date.now(); S.todo.pledge = true; } return sorted(S.tasks.filter(t => !t.gone && tkName(t).trim()), todayKey()); };
+function renderTodos() {
+  const key = todayKey(), L = taskList(), open = L.filter(t => bucket(t, key) !== 'done'), done = L.filter(t => bucket(t, key) === 'done');
+  $('#todo').innerHTML = open.map(taskRow).join('') + '<button class="row tap add" data-act="tkNew"><i class="plus" aria-hidden="true"></i><span class="rt"><b>할 일 추가</b></span></button>';
+  const d = $('#todoDone'); d.hidden = !done.length;
+  d.innerHTML = '<button class="row tap" data-act="tkAll" aria-expanded="' + tkAll + '"><span class="rt"><b>끝낸 할 일</b></span><span class="val">' + done.length + '개</span>' + CHEV + '</button>' + (tkAll ? done.map(taskRow).join('') : '');
+}
+// 오늘 탭에는 오늘 할 일과 날짜가 지난 할 일만
+function renderTodoCard() {
+  const key = todayKey(), L = taskList().filter(t => bucket(t, key) === 'today'), c = $('#todoCard'); c.hidden = !L.length; if (!L.length) return;
+  c.innerHTML = '<div class="day-h"><b>할 일</b><button class="go" data-act="tkMore">모두 보기</button></div>' + L.slice(0, 4).map(taskRow).join('');
+}
+function taskSaved(t) { if (guideOf(t.id)) S.todo[t.id] = !!t.doneAt; save(true); renderTodos(); renderTodoCard(); renderDay(); renderQuest(); syncPushSoon(); }
+function openTask(id) { const t = taskOf(id); if (!t) return; tkId = id; delete t.gone; tkDel = false; tkNew = !tkName(t); renderTask(); openOv('#taskSheet'); }
+function newTask(o) { const t = normTask({ id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...o }); S.tasks.push(t); openTask(t.id); return t; }
+function taskClosed() { const t = taskOf(tkId); if (t && !tkName(t).trim()) S.tasks = S.tasks.filter(x => x !== t); tkId = ''; if (t) { t.title = t.title.trim(); taskSaved(t); } }
+const canRemind = () => TOSS ? alList().some(a => a.id === 'todo') : pushCapable();
+const tellText = () => { const d = Math.floor(el() / DAY); return (d >= 1 ? '담배 끊은 지 ' + num(d) + '일 됐어.' : '오늘부터 담배를 끊었어.') + ' 나한테 담배 권하지 말고, 힘들어하면 말려 줘.'; };
+function renderTask() {
+  const t = taskOf(tkId), g = guideOf(tkId), kind = g ? g.kind : '', key = todayKey(), done = isDone(t, key), opt = (v, x, on) => '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + esc(x) + '</option>';
+  const gone = GUIDES.filter(x => (taskOf(x.id) || {}).gone), chips = (act, L) => '<div class="chips">' + L.map(x => '<button class="chip" data-act="' + act + '" data-v="' + esc(x[0]) + '" data-r="' + esc(x[1] || '') + '">' + esc(x[2] || x[0]) + '</button>').join('') + '</div>';
+  const field = (id, label, v, ph) => '<label class="row"><span>' + label + '</span><input id="' + id + '" value="' + esc(v) + '" maxlength="40" placeholder="' + ph + '" autocomplete="off"></label>';
+  let h = g ? '<h2 class="big-t">' + esc(g.title) + '</h2><p class="cap">' + esc(g.why) + '</p>' : '<input id="tkTitle" class="big-in" maxlength="40" placeholder="무엇을 할까요?" value="' + esc(t.title) + '" autocomplete="off" aria-label="할 일">';
+  if (!g && !t.title) h += chips('tkIdea', [...gone.map(x => ['guide:' + x.id, '', x.title]), ...IDEAS]);
+  if (kind === 'pledge') h += '<button class="btn wide tinted" data-act="tkPledge">' + (pledgeState() === 'none' ? '금액과 맡길 사람 정하기' : won(S.pledge.amount) + ' · ' + esc(S.pledge.holder)) + '</button>';
+  if (kind === 'people') h += '<div class="bubble">' + esc(tellText()) + '</div><button class="btn wide tinted" data-act="tkSend">메시지 보내기</button>';
+  if (kind !== 'pledge') h += (t.steps.length ? '<div class="group in">' + t.steps.map((s, i) => '<div class="row q tk' + (s.on ? ' on' : '') + '"><button class="tkb" data-act="tkStep" data-i="' + i + '" aria-pressed="' + s.on + '"><span class="ck">' + CHECK + '</span><span class="rt"><b>' + esc(s.t) + '</b></span></button><button class="x" data-act="tkStepDel" data-i="' + i + '" aria-label="지우기">×</button></div>').join('') + '</div>' : '') +
+    '<form class="addrow" id="tkStepForm"><input id="tkStepIn" maxlength="40" placeholder="' + (kind === 'people' ? '알릴 사람' : '세부 항목') + '" autocomplete="off" aria-label="' + (kind === 'people' ? '알릴 사람' : '세부 항목') + '"><button class="btn tinted">추가</button></form>';
+  if (kind === 'daily') h += '<h3>매일 할 일로 만들기</h3>' + chips('tkDaily', DAILY_AID.map(x => [x]));
+  h += '<div class="group in">' + (kind === 'visit' ? field('tkPlace', '장소', t.place, t.id === 'clinic' ? '보건소 이름' : '병원 이름') : '') +
+    '<label class="row"><span>' + (kind === 'visit' ? '예약한 날' : t.rep ? '시작하는 날' : '날짜') + '</span><input type="date" id="tkDate" value="' + t.date + '"></label>' +
+    '<label class="row"><span>시각</span><select class="mini" id="tkTime">' + opt('', '안 정함', !t.time) + [...new Set([...TIMES, ...(t.time ? [t.time] : [])])].sort().map(x => opt(x, timeText(x), x === t.time)).join('') + '</select></label>' +
+    (g ? '' : '<label class="row"><span>반복</span><select class="mini" id="tkRep">' + Object.entries(REPEATS).map(x => opt(x[0], x[1], x[0] === t.rep)).join('') + '</select></label>') +
+    (t.time && canRemind() ? '<label class="row"><span class="rt">이 시각에 알림</span><input type="checkbox" class="sw" id="tkRem"' + (remindOn(t) ? ' checked' : '') + '></label>' : '') + '</div>';
+  if (kind === 'visit') h += '<div class="row2"><a class="btn" target="_blank" rel="noopener" href="https://map.naver.com/p/search/' + encodeURIComponent(t.place.trim() || (t.id === 'clinic' ? '보건소' : '병원')) + '">지도에서 찾기</a><button class="btn" data-act="tkVisit">다녀왔어요</button></div>' +
+    (t.visits.length ? '<ul class="rows inset">' + t.visits.map((d, i) => '<li><span class="rt"><b>' + fmtDate(fromDateInput(d)) + '</b></span><span class="val">' + (i + 1) + '번째 방문</span></li>').reverse().join('') + '</ul>' : '');
+  if (!g || kind === 'visit') h += '<textarea id="tkNote" rows="3" maxlength="300" placeholder="' + (t.id === 'doctor' ? '증상과 물어볼 것' : '메모') + '" aria-label="메모">' + esc(t.note) + '</textarea>';
+  if (!tkNew) h += '<button class="btn wide big ' + (done ? '' : 'pri') + '" data-act="tkDone">' + (done ? '다시 하기' : t.rep ? '오늘 했어요' : '다 했어요') + '</button><button class="link red" data-act="tkRemove">' + (tkDel ? '한 번 더 누르면 지워져요' : '할 일 지우기') + '</button>';
+  $('#taskBody').innerHTML = h;
+}
+const remindOn = t => t.rem && (TOSS ? S.alarm.on.todo : S.notify.on);
+function taskDone(t, on) { setDone(t, on, todayKey(), Date.now()); if (on) { if (navigator.vibrate) navigator.vibrate(12); } taskSaved(t); }
+async function taskRemind(t, on) {
+  if (on && TOSS && !S.alarm.on.todo) await alToggle('todo', true); else if (on && !TOSS && !S.notify.on) await pushOn();
+  t.rem = on && (TOSS ? S.alarm.on.todo : S.notify.on); taskSaved(t); if (tkId === t.id) renderTask();
+}
+// 날짜나 시각을 바꾸면: 시각·반복만 고르면 오늘부터, 끝낸 예약을 다시 잡으면 다시 할 일로
+const taskWhen = f => x => { const t = taskOf(tkId); f(t, x.value); if ((t.time || t.rep) && !t.date) t.date = todayKey(); if (t.date && t.doneAt && (guideOf(t.id) || {}).kind === 'visit') t.doneAt = 0; if (!t.time) t.rem = false; taskSaved(t); renderTask(); };
+const TASK_IN = {
+  tkDate: taskWhen((t, v) => { t.date = v; if (!v) { t.time = ''; t.rep = ''; } }), tkTime: taskWhen((t, v) => { t.time = v; }),
+  tkRep: taskWhen((t, v) => { if (t.doneAt && v) t.doneAt = 0; t.rep = v; }), tkRem: x => taskRemind(taskOf(tkId), x.checked)
+};
+const TASK_ACTS = {
+  task: b => openTask(b.dataset.id), tkNew: () => { newTask({}); $('#tkTitle').focus({ preventScroll: true }); }, tkAll: () => { tkAll = !tkAll; renderTodos(); },
+  tkMore: () => { setTab('me'); $('#todoH').scrollIntoView({ block: 'start' }); },
+  tkCheck: b => { const t = taskOf(b.dataset.id); taskDone(t, !isDone(t, todayKey())); },
+  tkDone: () => { const t = taskOf(tkId), on = !isDone(t, todayKey()); taskDone(t, on); if (on) closeOv('#taskSheet'); else renderTask(); },
+  tkStep: b => { const t = taskOf(tkId), was = t.doneAt; toggleStep(t, +b.dataset.i, Date.now()); taskSaved(t); renderTask(); if (!was && t.doneAt) toast('다 했어요'); },
+  tkStepDel: b => { const t = taskOf(tkId); t.steps.splice(+b.dataset.i, 1); taskSaved(t); renderTask(); },
+  tkIdea: b => { const v = b.dataset.v; if (v.startsWith('guide:')) { const n = tkId; tkId = ''; S.tasks = S.tasks.filter(t => t.id !== n); openTask(v.slice(6)); return; } const t = taskOf(tkId); t.title = v; t.rep = b.dataset.r; if (t.rep) t.date = todayKey(); taskSaved(t); renderTask(); },
+  tkDaily: b => { newTask({ title: b.dataset.v, rep: 'day', date: todayKey(), time: '09:00' }); },
+  tkVisit: () => { const t = taskOf(tkId); addVisit(t, todayKey(), Date.now()); taskSaved(t); renderTask(); toast('방문을 기록했어요'); },
+  tkSend: () => shareMsg(tellText()),
+  tkPledge: () => { closeOv('#taskSheet'); openPledge(); },
+  tkRemove: () => { if (!tkDel) { tkDel = true; renderTask(); return; } const t = taskOf(tkId); if (guideOf(t.id)) { t.gone = true; t.rem = false; } else S.tasks = S.tasks.filter(x => x !== t); tkId = ''; closeOv('#taskSheet'); save(true); renderAll(); syncPushSoon(); }
+};
+async function shareMsg(text) {
+  if (await PLATFORM.shareText(text)) return;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('복사했어요'); } catch (e) { toast('메시지를 보내지 못했어요'); }
 }
 
 /* ---------- 화면 전환 ---------- */
@@ -759,7 +849,7 @@ function openOv(id) {
   const b = o.querySelector('[data-act=close]'); if (b) b.focus({ preventScroll: true });
 }
 function hideOv(o) {
-  o.hidden = true; if (o.id === 'sos') stopSos();
+  o.hidden = true; if (o.id === 'sos') stopSos(); if (o.id === 'taskSheet') taskClosed();
   if (['reasonSheet', 'noteSheet', 'planSheet', 'pledgeSheet', 'notifySheet'].includes(o.id)) renderAll();
   if (!opened().length) document.body.style.overflow = '';
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -801,6 +891,7 @@ async function wipe() {
   const t = $('#wipeBtn span');
   if (!wipeArmed) { wipeArmed = true; t.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { wipeArmed = false; t.textContent = '모두 지우기'; }, 4000); return; }
   if (S.lg.on) { try { await lgSend('leave'); } catch (e) { toast('대회 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
+  if (alTok) { try { await alSend(true); } catch (e) { toast('알림 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (S.notify.on) await pushOff(true);
   S = null; C = []; lgV = null; clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
 }
@@ -820,8 +911,8 @@ function importFrom(text) {
   let o; try { o = JSON.parse(text); } catch (e) { toast('백업 형식이 아니에요'); return false; }
   const st = o && (o.S || (o.quitAt ? o : null));
   if (!st || !(Number(st.quitAt) > 0)) { toast('금연 시작 시각이 없는 백업이에요'); return false; }
-  const notifyWas = S ? S.notify : null;
-  S = norm(st); S.quitAt = +st.quitAt; if (notifyWas) S.notify = notifyWas; S.seen = 0;
+  const notifyWas = S ? S.notify : null, alarmWas = S ? S.alarm : null;
+  S = norm(st); S.quitAt = +st.quitAt; if (notifyWas) S.notify = notifyWas; S.alarm = alarmWas || blank().alarm; S.seen = 0;
   C = Array.isArray(o.C) ? o.C.filter(x => x && Number.isFinite(+x.at)).map(x => ({ id: String(x.id || 'l' + x.at), at: +x.at, trigger: TN[x.trigger] ? x.trigger : 'other', level: 3, outcome: x.outcome === 'smoked' ? 'smoked' : 'resisted' })) : [];
   save(true); closeOv('#importSheet'); show(); toast('가져왔어요'); syncPush();
   return true;
@@ -845,7 +936,7 @@ function pushPayload(sub) {
     quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack,
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul',
     openedAt: Date.now(),
-    checkedDay: S.checkins[S.checkins.length - 1] || '',
+    checkedDay: S.checkins[S.checkins.length - 1] || '', todos: reminders(S.tasks, Date.now()),
     prefs: { milestones: !!N.milestones, dailyHour: N.cheersOn ? 23 : -1, cheersOn: !!N.cheersOn, risk: !!N.risk, riskHour: riskHour(), reward: !!N.reward, nudge: !!N.nudge, vows: !!N.vows, tone: N.tone || 'mix', cheers: 3 },
     vows: N.vows ? {
       reasons: S.reasons.slice(0, 5), note: S.note,
@@ -857,6 +948,7 @@ function pushPayload(sub) {
 }
 async function currentSub() { if (!pushCapable()) return null; const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
 async function syncPush() {
+  syncAlarm();
   if (!S || !S.notify.on) return;
   try {
     const sub = await currentSub(); if (!sub) { S.notify.on = false; save(true); renderNotify(); return; }
@@ -866,7 +958,7 @@ async function syncPush() {
 }
 let syncT = null; function syncPushSoon() { clearTimeout(syncT); syncT = setTimeout(syncPush, 1500); }
 // 앱을 열 때마다(30분에 한 번까지) 서버에 '열었음'을 알려 안부 알림 기준을 갱신
-function syncOnOpen() { if (!S || !S.notify.on) return; const t = +ls.get('quit-push-synced') || 0; if (Date.now() - t > 30 * MIN || ls.get('quit-push-dirty')) syncPush(); }
+function syncOnOpen() { if (S && Date.now() - alAt > 10 * MIN) syncAlarm(); if (!S || !S.notify.on) return; const t = +ls.get('quit-push-synced') || 0; if (Date.now() - t > 30 * MIN || ls.get('quit-push-dirty')) syncPush(); }
 async function pushOn() {
   if (!pushCapable()) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
   if (isIOS() && !isStandalone()) { toast('홈 화면에 추가한 앱에서 켤 수 있어요'); return; }
@@ -930,6 +1022,89 @@ function renderNotify() {
   $('#n_riskInfo').textContent = rh === null ? '기록 3개부터' : rh + '시부터 4시간';
 }
 
+/* ---------- 알림 (토스 푸시) ---------- */
+const AK = 'quit-alarm';
+let alTok = '', alAt = 0, alBusy = false;
+const alList = () => PLATFORM.alarms ? ALARMS.filter(a => a.code) : [];
+const alAny = () => alList().some(a => S.alarm.on[a.id]);
+const alKeep = t => { alTok = t; PLATFORM.save(AK, t); };
+const hourText = h => h < 12 ? '오전 ' + h + '시' : h === 12 ? '낮 12시' : '오후 ' + (h - 12) + '시';
+const beforeText = h => { const m = h * 60 - RISK_BEFORE, k = Math.floor(m / 60); return (k < 12 ? '오전 ' : '오후 ') + (k % 12 || 12) + '시 ' + m % 60 + '분'; };
+// 최근 60일 동안 흡연 욕구가 가장 잦은 시각. 앞뒤 한 시간의 기록도 절반씩 더해요.
+function peakHour() {
+  const w = Array(26).fill(0), L = C.filter(x => x.at > Date.now() - 60 * DAY); if (L.length < 3) return null;
+  L.forEach(x => { const h = new Date(x.at).getHours() + 1; w[h] += 1; w[h - 1] += .5; w[h + 1] += .5; });
+  const b = RISK_HOURS.reduce((a, h) => w[h + 1] > w[a + 1] ? h : a); return w[b + 1] ? b : null;
+}
+const alarmHour = () => S.alarm.riskHour !== null ? S.alarm.riskHour : peakHour() !== null ? peakHour() : 13;
+function trigAt(h) {
+  const n = {}; C.forEach(x => { if (x.trigger !== 'other' && Math.abs(new Date(x.at).getHours() - h) <= 1) n[x.trigger] = (n[x.trigger] || 0) + 1; });
+  const r = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return r ? r[0] : 'other';
+}
+const alarmStep = () => ladSt().find(x => !x.done && !x.ready && x.price > 0); // 다음에 받을 보상
+function alarmState() {
+  const h = alarmHour(), n = alarmStep(), pd = daily() * (Number(lad().ratio) || .5);
+  const wait = !n ? Infinity : Math.max(n.dayLeft, n.moneyLeft > 0 ? (pd > 0 ? n.moneyLeft / pd + 1 / S.perDay : Infinity) : 0);
+  return {
+    quitAt: S.quitAt, on: S.alarm.on, riskHour: h, trig: trigAt(h), recordHour: S.alarm.recordHour,
+    checked: S.checkins[S.checkins.length - 1] || '', craveAt: C.reduce((a, x) => Math.max(a, x.at), 0),
+    rewardAt: Number.isFinite(wait) ? Date.now() + Math.ceil(wait * DAY) : 0, rewardId: n ? n.id + '|' + n.price + '|' + S.quitAt : '', rewardName: n ? stepName(n) : '', todos: reminders(S.tasks, Date.now())
+  };
+}
+async function alPost(b) {
+  const r = await fetch(PLATFORM.api + '/api/alarm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), keepalive: true }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || '알림 서버에 연결하지 못했어요'), { status: r.status });
+  return d;
+}
+// 서버에 지금 상태를 보내요. 모두 꺼져 있으면 서버 기록을 지워요.
+async function alNow(off) {
+  if (off || !alAny()) { if (alTok) { await alPost({ action: 'off', token: alTok }); alKeep(''); } return; }
+  if (alTok) {
+    try { await alPost({ action: 'sync', token: alTok, state: alarmState() }); alAt = Date.now(); return; } catch (e) { if (e.status !== 401 && e.status !== 404) throw e; }
+  }
+  alKeep((await alPost({ action: 'on', code: await PLATFORM.alarmCode(), state: alarmState() })).token); alAt = Date.now();
+}
+// 요청이 겹치지 않도록 하나씩 차례로 보내요
+let alQ = Promise.resolve();
+const alSend = off => alQ = alQ.catch(() => { }).then(() => alNow(off));
+function syncAlarm() { if (S && PLATFORM.alarms && (alTok || alAny())) alSend().catch(e => console.warn('alarm', e.message)); }
+const ASK_FAIL = { agreementRejected: '알림을 켜지 않았어요', old: '토스 앱을 업데이트하면 켤 수 있어요', terms: '토스 설정에서 알림 수신에 동의하면 켤 수 있어요' };
+async function alToggle(id, want) {
+  if (alBusy) return renderAlarm(); alBusy = true;
+  const r = want ? await PLATFORM.askAlarm(alarmOf(id).code) : 'off';
+  if (want && r !== 'newAgreement' && r !== 'alreadyAgreed') toast(ASK_FAIL[r] || '알림을 켜지 못했어요');
+  else {
+    S.alarm.on[id] = want; save(true);
+    try { await alSend(); toast(want ? '알림을 켰어요' : '알림을 껐어요'); }
+    catch (e) { console.warn('alarm', e.message); S.alarm.on[id] = !want; save(true); toast(e.status === 429 ? e.message : '알림 서버에 연결하지 못했어요'); }
+  }
+  alBusy = false; renderAlarm(); renderAlarmAsk(); renderMe();
+}
+function renderAlarm() {
+  const A = S.alarm, h = alarmHour(), n = alarmStep(), opt = (v, t, on) => '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>';
+  const small = { risk: '15분 전 · ' + beforeText(h), stage: '1일, 3일, 1주, 2주, 한 달…', reward: (n ? stepName(n) : '보상') + ' 값이 모였을 때', record: '기록하지 않은 날에만', todo: '할 일마다 정한 시각' };
+  const auto = peakHour();
+  const pick = {
+    risk: '<select class="mini" id="al_risk">' + opt('auto', '자동' + (auto === null ? '' : ' (' + hourText(auto) + ')'), A.riskHour === null) + RISK_HOURS.map(x => opt(x, hourText(x), A.riskHour === x)).join('') + '</select>',
+    record: '<select class="mini" id="al_record">' + RECORD_HOURS.map(x => opt(x, hourText(x), A.recordHour === x)).join('') + '</select>'
+  };
+  $('#alRows').innerHTML = alList().map(a => '<label class="row"><span class="rt">' + esc(a.name) + '<small>' + esc(small[a.id]) + '</small></span><input type="checkbox" class="sw" data-al="' + a.id + '"' + (A.on[a.id] ? ' checked' : '') + (alBusy ? ' disabled' : '') + '></label>' +
+    (A.on[a.id] && pick[a.id] ? '<label class="row"><span class="rt">' + (a.id === 'risk' ? '자주 흔들리는 시각' : '알림 시각') + '</span>' + pick[a.id] + '</label>' : '')).join('');
+  $('#alTest').hidden = !(PLATFORM.testing && alAny());
+}
+// 흡연 욕구 기록이 3개 쌓이면 오늘 탭에서 한 번 권해요
+function renderAlarmAsk() {
+  const b = $('#alarmAsk'), on = alList().some(a => a.id === 'risk') && !alAny() && !S.alarm.hide && peakHour() !== null; b.hidden = !on; if (!on) return;
+  const h = alarmHour(), k = trigAt(h), w = k === 'other' ? '' : TN[k];
+  b.innerHTML = gl(icon('bell')) + '<span class="rt"><b>' + '고비 전에 알려 줄까요?' + '</b><small>' + (w ? esc(w) + ' · ' : '') + esc(beforeText(h)) + '</small></span><button class="btn small tinted" data-act="alAsk">켜기</button><button class="x" data-act="alHide" aria-label="닫기">×</button>';
+}
+async function alTest() {
+  for (const a of alList().filter(x => S.alarm.on[x.id])) {
+    try { await alPost({ action: 'test', token: alTok, id: a.id, deploymentId: PLATFORM.deploymentId() }); toast(a.name + ' 알림을 보냈어요'); } catch (e) { toast(a.name + ': ' + e.message); }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+}
+
 /* ---------- 이벤트 ---------- */
 const ACTS = {
   tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, qsub: b => { qsub = b.dataset.t; renderQuest(); if (qsub === 'league') lgLoad(); },
@@ -958,6 +1133,8 @@ const ACTS = {
   newPledge: () => { S.pledge.broken = false; S.pledge.until = Date.now() + 182 * DAY; save(true); openPledge(); syncPushSoon(); },
   settings: () => { $('#e_quit').value = toLocalInput(S.quitAt); $('#e_per').value = S.perDay; $('#e_price').value = S.price; openOv('#settings'); },
   notify: () => { renderNotify(); openOv('#notifySheet'); }, notifyToggle: () => S.notify.on ? pushOff() : pushOn(), notifyTest: pushTest,
+  alarm: () => { renderAlarm(); openOv('#alarmSheet'); }, alTest, alAsk: () => alToggle('risk', true), alHide: () => { S.alarm.hide = true; save(true); renderAlarmAsk(); },
+  ...TASK_ACTS,
   exportData, openImport: () => { $('#imText').value = ''; openOv('#importSheet'); }, doImport: () => importFrom($('#imText').value.trim()), sources: () => openOv('#srcSheet'),
   cheerNext: () => { cheerRandom(); renderCheer(); }, cheerAll: () => { cheerTab = 'all'; renderCheerSheet(); openOv('#cheerSheet'); },
   chTab: b => { cheerTab = b.dataset.t; renderCheerSheet(); },
@@ -975,6 +1152,7 @@ document.addEventListener('input', e => {
   if (!S) return;
   const ensure = () => { if (!S.pledge.until) { S.pledge.until = Date.now() + 182 * DAY; $('#plUntil').value = toDateInput(S.pledge.until); } save(); renderPledgeStatus(); syncPushSoon(); };
   if (t.id === 'spPrice') stepHint();
+  else if (t.id === 'tkTitle' || t.id === 'tkNote' || t.id === 'tkPlace') { const k = taskOf(tkId); if (k) { k[{ tkTitle: 'title', tkNote: 'note', tkPlace: 'place' }[t.id]] = t.value; save(); syncPushSoon(); } }
   else if (t.id === 'noteIn') { S.note = t.value.slice(0, 120); save(); syncPushSoon(); }
   else if (t.id === 'plAmt') { S.pledge.amount = Math.max(0, +t.value || 0); ensure(); }
   else if (t.id === 'plWho') { S.pledge.holder = t.value; ensure(); }
@@ -986,12 +1164,16 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'joAgree') { $('#joGo').disabled = !t.checked; return; }
   if (!S) return;
-  if (t.dataset.todo) { S.todo[t.dataset.todo] = t.checked; save(true); renderHome(); renderQuest(); }
+  if (TASK_IN[t.id]) TASK_IN[t.id](t);
   else if (t.id === 'ladRatio') { lad().ratio = +t.value; save(true); t.blur(); renderAll(); syncPush(); }
+  else if (t.dataset.al) alToggle(t.dataset.al, t.checked);
+  else if (t.id === 'al_risk') { S.alarm.riskHour = t.value === 'auto' ? null : +t.value; save(true); renderAlarm(); syncAlarm(); }
+  else if (t.id === 'al_record') { S.alarm.recordHour = +t.value; save(true); syncAlarm(); }
   else if (NPREF[t.id]) { S.notify[NPREF[t.id]] = t.checked; save(true); syncPush(); }
   else if (t.id === 'n_tone') { S.notify.tone = t.value; save(true); renderCheer(); syncPush(); }
 });
 $('#imFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) importFrom(await f.text()); e.target.value = ''; });
+$('#taskSheet').addEventListener('submit', e => { e.preventDefault(); const t = taskOf(tkId), v = $('#tkStepIn').value.trim(); if (!v || t.steps.length >= 30) return; t.steps.push({ t: v, on: false }); if (!t.rep) t.doneAt = 0; taskSaved(t); renderTask(); $('#tkStepIn').focus({ preventScroll: true }); });
 $('#reasonForm').addEventListener('submit', e => { e.preventDefault(); addReason($('#reasonIn').value.trim()); $('#reasonIn').value = ''; });
 $('#setupForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#s_quit').value).getTime(); if (!q) return;
@@ -1028,6 +1210,7 @@ async function start() {
   if (inHist()) history.replaceState(null, '');
   if (TOSS) document.body.classList.add('toss');
   try { const o = JSON.parse(await PLATFORM.load(LK) || 'null'); if (o) { S = o.S && +o.S.quitAt ? norm(o.S) : null; C = Array.isArray(o.C) ? o.C : []; } } catch (e) { }
+  if (PLATFORM.alarms) alTok = await PLATFORM.load(AK) || '';
   const want = new URLSearchParams(location.search).get('tab') || location.pathname.split('/').pop();
   const known = TABS.some(t => t[0] === want) || OLD[want];
   // 저장된 'log'는 예전에도 같은 이름이라 그대로, 주소로 들어온 화면이 먼저예요
@@ -1036,6 +1219,7 @@ async function start() {
   if (PLATFORM.target === 'web' && isIOS() && !isStandalone() && !ls.get(IK)) $('#install').hidden = false;
   show();
   if (want === 'sos' && S) startSos();
+  if (PLATFORM.alarms) syncOnOpen();
   if (PLATFORM.target === 'web' && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').then(() => syncOnOpen()).catch(err => console.warn('sw', err));
     let reloaded = false;

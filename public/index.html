@@ -52,6 +52,8 @@
       </section>
       <section class="group day" id="dayCard"></section>
       <button class="sos-btn" data-act="sos">지금 피우고 싶어요</button>
+      <section class="group todo-card" id="todoCard" hidden></section>
+      <section class="card nav-card ask" id="alarmAsk" hidden></section>
       <button class="card nav-card" id="nextReward" data-act="tab" data-t="reward"></button>
       <button class="card nav-card" id="leagueCard" data-act="tab" data-t="league" hidden></button>
       <button class="card nav-card" id="bodyCard" data-act="goBody"></button>
@@ -121,8 +123,9 @@
     <div class="view" data-view="me" hidden>
       <div class="lt"><h1>나</h1></div>
       <section class="group" id="meVows"></section>
-      <h2 class="sec">할 일</h2>
-      <section class="group"><ul class="todo" id="todo"></ul></section>
+      <h2 class="sec" id="todoH">할 일</h2>
+      <section class="group" id="todo"></section>
+      <section class="group" id="todoDone" hidden></section>
       <h2 class="sec">도움</h2>
       <section class="group">
         <a class="row tap" href="tel:15449030"><i class="gl" data-ic="phone"></i><span class="rt"><b>금연상담전화</b><small>1544-9030</small></span><span class="go">전화</span></a>
@@ -281,6 +284,18 @@
     </div>
     <button class="btn wide tinted" data-act="notifyTest">테스트 알림 보내기</button>
   </div>
+</div></div>
+
+<div class="ov" id="taskSheet" hidden role="dialog" aria-modal="true" aria-label="할 일"><div class="ov-in">
+  <div class="ov-top"><span></span><b>할 일</b><button class="done" data-act="close" data-ov="#taskSheet">완료</button></div>
+  <div class="task" id="taskBody"></div>
+</div></div>
+
+<div class="ov" id="alarmSheet" hidden role="dialog" aria-modal="true" aria-labelledby="alT"><div class="ov-in">
+  <div class="ov-top"><span></span><b id="alT">알림</b><button class="done" data-act="close" data-ov="#alarmSheet">완료</button></div>
+  <div class="group in" id="alRows"></div>
+  <p class="note">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름, 알림을 켠 할 일이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
+  <button class="btn wide tinted" id="alTest" data-act="alTest" hidden>시험 알림 보내기</button>
 </div></div>
 
 <div class="ov" id="srcSheet" hidden role="dialog" aria-modal="true" aria-labelledby="srT"><div class="ov-in">
