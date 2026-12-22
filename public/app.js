@@ -10,7 +10,7 @@ import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
