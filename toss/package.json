@@ -1,0 +1,16 @@
+{
+  "name": "nodaam-toss",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-src": "node build.mjs",
+    "dev": "node build.mjs && vite --config vite.config.mjs --port 3000",
+    "build": "node build.mjs && vite build --config vite.config.mjs && ait build"
+  },
+  "dependencies": {
+    "@apps-in-toss/web-framework": "3.13.0"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}

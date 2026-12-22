@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 const KEY = 'quit:subs';
 let client;
-const redis = () => (client ||= Redis.fromEnv());
+export const redis = () => (client ||= Redis.fromEnv());
 const parse = v => (typeof v === 'string' ? JSON.parse(v) : v);
 
 export const idFor = endpoint => createHash('sha256').update(endpoint).digest('hex').slice(0, 32);

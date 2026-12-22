@@ -1,9 +1,9 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v1.3.0';
+const VERSION = 'v2.0.0';
 const CACHE = 'quit-' + VERSION;
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/ladder.js', '/manifest.webmanifest?v=2',
+  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/ladder.js', '/rewards.js', '/icons.js', '/names.js', '/platform.js', '/manifest.webmanifest?v=2',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/maskable-512.png?v=2',
   '/icons/apple-touch-icon.png?v=2', '/icons/favicon-32.png?v=2', '/icons/badge-72.png?v=2'
 ];
