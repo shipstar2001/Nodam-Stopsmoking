@@ -1,6 +1,6 @@
-/* iOS 묶음 목록 + 큰 제목. 색은 앱 아이콘의 짙은 초록과 민트만 쓰고, 빨강은 흡연 욕구 버튼에만, 노랑은 퀘스트 별에만. */
-:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--ink:#0b0b0d;--ink2:#6a6a70;--ink3:#aeaeb4;--sep:rgba(60,60,67,.16);--fill:rgba(118,118,128,.12);--track:#e4e4e9;--thumb:#fff;--g:#0a7a4f;--g2:#4fd6a0;--gs:rgba(10,122,79,.11);--on:#fff;--c:#d92d26;--cf:#df352d;--cs:rgba(217,45,38,.1);--glass:rgba(255,255,255,.86);--edge:rgba(0,0,0,.06);--scrim:rgba(0,0,0,.36);--paper:#fff;--star:#f5a800;--num:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#fff;--ink2:#a0a0a8;--ink3:#5b5b60;--sep:rgba(120,120,128,.32);--fill:rgba(118,118,128,.26);--track:#3a3a3d;--thumb:#636366;--g:#4fd6a0;--g2:#a5f3d1;--gs:rgba(79,214,160,.16);--on:#04130c;--c:#ff6961;--cf:#e5443c;--cs:rgba(255,105,97,.16);--glass:rgba(36,36,38,.86);--edge:rgba(255,255,255,.09);--scrim:rgba(0,0,0,.6);--paper:#1c1c1e;--star:#ffc53d}}
+/* iOS 묶음 목록 + 큰 제목. 색은 앱 아이콘의 짙은 초록과 민트만 쓰고, 빨강은 흡연 욕구 버튼에만, 노랑은 퀘스트 별과 동전에만. */
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--ink:#0b0b0d;--ink2:#6a6a70;--ink3:#aeaeb4;--sep:rgba(60,60,67,.16);--fill:rgba(118,118,128,.12);--track:#e4e4e9;--thumb:#fff;--g:#0a7a4f;--g2:#4fd6a0;--gs:rgba(10,122,79,.11);--on:#fff;--c:#d92d26;--cf:#df352d;--cs:rgba(217,45,38,.1);--glass:rgba(255,255,255,.86);--edge:rgba(0,0,0,.06);--scrim:rgba(0,0,0,.36);--paper:#fff;--star:#f5a800;--num:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;--soil:#e6dccf;--petal:#ff9db0;--pig:#ffb8c5;--pig2:#f390a4;--pig3:#7d3a4a}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#fff;--ink2:#a0a0a8;--ink3:#5b5b60;--sep:rgba(120,120,128,.32);--fill:rgba(118,118,128,.26);--track:#3a3a3d;--thumb:#636366;--g:#4fd6a0;--g2:#a5f3d1;--gs:rgba(79,214,160,.16);--on:#04130c;--c:#ff6961;--cf:#e5443c;--cs:rgba(255,105,97,.16);--glass:rgba(36,36,38,.86);--edge:rgba(255,255,255,.09);--scrim:rgba(0,0,0,.6);--paper:#1c1c1e;--star:#ffc53d;--soil:#3a332b;--petal:#ff9db0;--pig:#f3a3b3;--pig2:#d97f93;--pig3:#5b2532}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.42 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.012em;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px));-webkit-user-select:none;user-select:none}
@@ -93,8 +93,8 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 .chip[aria-pressed=true],.chip[aria-selected=true]{background:var(--ink);color:var(--bg);font-weight:600}
 
 /* 오늘 */
-.hero{padding:24px 18px 16px}
-.hring{position:relative;width:min(236px,66vw);margin:0 auto}
+.hero{padding:20px 18px 14px}
+.hring{position:relative;width:min(208px,58vw);margin:0 auto}
 .hring svg{display:block;width:100%}
 .hring .trk{fill:none;stroke:var(--gs);stroke-width:19}
 .hring .val{fill:none;stroke:url(#hg);stroke-width:19;stroke-linecap:round;transition:stroke-dasharray .6s ease}
@@ -102,10 +102,22 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 .hc b{font-family:var(--num);font-size:54px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
 .hc b em{font:600 22px/1 -apple-system,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,sans-serif;letter-spacing:-.02em;margin-left:2px}
 .hc span{font-size:15px;color:var(--ink2);margin-top:7px;font-variant-numeric:tabular-nums}
-.hgoal{text-align:center;font-size:15px;color:var(--ink2);margin-top:14px}.hgoal b{color:var(--ink);font-weight:600}
-.stats{display:grid;grid-template-columns:1.25fr 1fr 1fr;margin-top:18px;padding-top:14px;border-top:.5px solid var(--sep)}
+.hgoal{text-align:center;font-size:15px;color:var(--ink2);margin-top:12px}.hgoal b{color:var(--ink);font-weight:600}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wg{display:grid;justify-items:center;align-content:start;text-align:center;padding:14px 12px 12px;transition:transform .12s}.wg:active{transform:scale(.98)}
+.wg-art{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%;height:112px}.wg-art .sprout{height:112px;width:112px}
+.wg b{font-size:19px;font-weight:700;letter-spacing:-.03em;margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums}.wg small{font-size:13px;color:var(--ink2);white-space:nowrap}
+.wg-go{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:36px;margin-top:10px;border-radius:999px;background:var(--g);color:var(--on);font-size:clamp(13.5px,3.9vw,15px);font-weight:600;white-space:nowrap}.wg-go.off{background:var(--fill);color:var(--ink2);font-weight:500;font-size:14px}
+.wg-go svg{width:15px;height:15px}.wg-go path{fill:none;stroke:var(--g);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.sprout{display:block}.sprout .stem{fill:none;stroke:var(--g);stroke-linecap:round;stroke-linejoin:round}.sprout .petal{fill:var(--petal)}
+.sprout.grow{transform-origin:50% 88%;animation:grow .9s cubic-bezier(.2,1.5,.4,1)}@keyframes grow{0%{transform:scale(.8,.7)}55%{transform:scale(1.06,1.12)}}
+.pg{gap:2px}.pig{display:block;width:104px;height:84px;flex:none;margin-bottom:3px;transform-origin:50% 90%}.stack-c{display:block;width:28px;height:58px;flex:none;margin-bottom:3px}
+.cn{position:absolute;width:24px;height:24px;margin:-12px;z-index:2;pointer-events:none}.cn svg{display:block;width:100%;height:100%}
+.sg-art .sprout{width:220px;height:220px;margin:0 auto}#sgNext{text-align:left}
+.sg-all{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin-top:26px}.sg-all li{display:grid;justify-items:center;opacity:.38}.sg-all li.on{opacity:1}.sg-all .sprout{width:64px;height:64px;border-radius:18px;background:var(--fill)}.sg-all .now .sprout{box-shadow:0 0 0 2.5px var(--g)}.sg-all b{font-size:13px;font-weight:600;margin-top:6px;white-space:nowrap}.sg-all small{font-size:12px;color:var(--ink2)}
+.stats{display:grid;grid-template-columns:1.35fr 1.1fr .85fr;margin-top:18px;padding-top:14px;border-top:.5px solid var(--sep)}
 .stats div{text-align:center}.stats div+div{border-left:.5px solid var(--sep)}
-.stats b{display:block;font-family:var(--num);font-size:21px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-family:var(--num);font-size:clamp(16px,5.3vw,21px);font-weight:600;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--ink2)}
 .day-h{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 4px}.day-h b{font-weight:600}
 .star{width:1em;height:1em;display:block;fill:currentColor}
@@ -210,6 +222,23 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 .lg-row .hb{display:flex;align-items:center;gap:4px;min-height:36px;padding:0 11px;border-radius:999px;background:var(--fill);font-size:14px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
 .lg-row .hb{min-width:56px;justify-content:center}.lg-row .hb.got1{background:none}.hb .ic{width:18px;height:18px}.hb.on{color:var(--c);background:var(--cs)}.hb.on .ic path{fill:currentColor}
 .nick{margin:4px 0 12px}.agree{display:flex;gap:12px;text-align:left;font-size:14px;color:var(--ink2);line-height:1.45;margin:22px 0 16px;align-items:flex-start}
+
+/* 친구 모임 */
+.faces{display:flex;gap:4px;margin-top:18px}.faces li{flex:1;max-width:76px}.faces li,.faces button{display:grid;justify-items:center;gap:6px}.faces button{width:100%}
+.faces i{position:relative;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:19px;font-weight:700;background:rgba(255,255,255,.13);color:rgba(255,255,255,.75)}.faces .on i{background:#6fe8b8;color:#06251b}
+.faces s{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:#fff;display:grid;place-items:center;text-decoration:none}.faces s svg{width:13px;height:13px}.faces s path{fill:none;stroke:#0a7a4f;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.faces .add{background:none;box-shadow:inset 0 0 0 1.8px rgba(255,255,255,.4)}.faces .add::before,.faces .add::after{content:"";position:absolute;width:16px;height:2.4px;border-radius:2px;background:#fff}.faces .add::after{transform:rotate(90deg)}
+.faces span{font-size:12px;color:rgba(255,255,255,.8);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-dots i.yet{background:none;box-shadow:inset 0 0 0 1.2px var(--track)}.mini-dots i.td:not(.on){box-shadow:inset 0 0 0 1.6px var(--g);background:none}.lg-row small{display:flex;align-items:center}.lg-row .st1{color:var(--ink2)}
+.fr-inv{text-align:center}.fr-inv .btn{margin-top:16px}.fr-inv .link{margin-top:4px;margin-bottom:-10px}
+.fr-code input{text-align:left;color:var(--ink);text-transform:uppercase}.fr-code input::placeholder{text-transform:none}.row .code{margin-left:auto;font-family:var(--num);font-weight:600;color:var(--ink);letter-spacing:.04em}
+.stats.keep{margin:18px 0 16px;padding-top:16px}
+
+/* 사용법 */
+.tour{position:fixed;inset:0;z-index:40}.tr-hole{position:absolute;border-radius:26px;box-shadow:0 0 0 200vmax rgba(0,0,0,.58);transition:left .25s,top .25s,width .25s,height .25s}
+.tr-box{position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;background:var(--card);border-radius:22px;padding:18px 18px 14px;transition:top .25s}.tr-box h2{font-size:20px;font-weight:700;letter-spacing:-.02em}.tr-box p{margin-top:4px;color:var(--ink2);font-size:16px}
+.tr-foot{display:flex;align-items:center;gap:6px;margin-top:14px}.tr-n{flex:1;display:flex;gap:5px}.tr-n i{width:6px;height:6px;border-radius:50%;background:var(--track)}.tr-n i.on{background:var(--g)}.tr-skip{font-size:15px;color:var(--ink2);min-height:36px;padding:0 10px}
+.s-inv{color:var(--g);font-weight:600;font-size:15px}
 
 /* 그래프: 한 색을 기본으로 쓰고, 빨강은 피운 기록에만 */
 .plot,.cols{position:relative}

@@ -29,6 +29,7 @@
   <section class="setup" id="setup" hidden>
     <img src="/icons/icon-192.png?v=4" alt="" width="76" height="76" class="appicon">
     <h1>언제부터 끊을까요?</h1>
+    <p class="s-inv" id="s_inv" hidden>친구의 초대를 받았어요. 시작한 뒤에 모임에 들어갈 수 있어요.</p>
     <form id="setupForm">
       <div class="group">
         <label class="row"><span>시작</span><input type="datetime-local" id="s_quit" required></label>
@@ -45,18 +46,20 @@
     <!-- 오늘 -->
     <div class="view" data-view="home">
       <div class="lt"><p id="today"></p><h1>오늘</h1></div>
-      <button class="card claim" id="claimCard" data-act="tab" data-t="reward" hidden></button>
       <section class="card hero">
         <div class="hring" id="heroRing"></div>
         <button class="week" id="week" data-act="goCal"></button>
         <div class="stats" id="stats"></div>
       </section>
+      <div class="duo"><button class="card wg" id="sproutCard" data-act="sprout"></button><button class="card wg" id="pigCard" data-act="coins"></button></div>
+      <button class="card claim" id="claimCard" data-act="tab" data-t="reward" hidden></button>
       <section class="group day" id="dayCard"></section>
-      <button class="sos-btn" data-act="sos">지금 피우고 싶어요</button>
+      <button class="sos-btn" id="sosBtn" data-act="sos">지금 피우고 싶어요</button>
       <section class="group todo-card" id="todoCard" hidden></section>
       <section class="card nav-card ask" id="alarmAsk" hidden></section>
       <button class="card nav-card" id="nextReward" data-act="tab" data-t="reward"></button>
       <button class="card nav-card" id="leagueCard" data-act="tab" data-t="league" hidden></button>
+      <button class="card nav-card" id="friendCard" data-act="goFriend" hidden></button>
       <button class="card nav-card" id="bodyCard" data-act="goBody"></button>
       <section class="card cheer" id="vowCard" hidden></section>
     </div>
@@ -91,6 +94,7 @@
         <div class="stack" id="chapters"></div>
       </div>
       <div class="stack" data-qsub="league" id="league" hidden></div>
+      <div class="stack" data-qsub="friend" id="friends" hidden></div>
     </div>
 
     <!-- 기록 -->
@@ -154,10 +158,11 @@
 </div></div>
 
 <div class="ov" id="slip" hidden role="dialog" aria-modal="true" aria-labelledby="slipT"><div class="ov-in center">
-  <h2 id="slipT" class="big-t">괜찮아요, 다시 0부터</h2>
+  <h2 id="slipT" class="big-t">지금까지의 기록은 남아요</h2>
+  <div class="stats keep" id="slipKeep"></div>
   <p class="cap">남은 담배와 라이터는 지금 버려요.</p>
   <div id="slipPledge"></div>
-  <button class="btn pri wide big" data-act="restart">다시 시작</button>
+  <button class="btn pri wide big" data-act="restart">이어서 다시 시작</button>
   <button class="link" data-act="close" data-ov="#slip">나중에</button>
 </div></div>
 
@@ -222,11 +227,25 @@
 
 <div class="ov" id="joinSheet" hidden role="dialog" aria-modal="true" aria-labelledby="joT"><div class="ov-in center">
   <div class="ov-top"><button class="done plain" data-act="close" data-ov="#joinSheet">취소</button><b id="joT">대회 참가</b><span></span></div>
-  <p class="cap">대회에서 쓸 별명</p>
+  <p class="cap">다른 사람에게 보일 별명</p>
   <p class="big-t nick" id="joName"></p>
   <button class="btn small tinted" data-act="nick">다른 별명</button>
-  <label class="agree"><input type="checkbox" id="joAgree"><span>다른 참가자에게 별명, 날짜별 금연 체크, 퀘스트 별 개수, 다시 시작 여부가 보이고 대회 서버에 최대 90일 저장되는 데 동의해요. 대회에서 나가면 바로 지워져요.</span></label>
+  <label class="agree"><input type="checkbox" id="joAgree"><span id="joText"></span></label>
   <button class="btn pri wide big" data-act="joinGo" id="joGo" disabled>참가하기</button>
+</div></div>
+
+<div class="ov" id="nameSheet" hidden role="dialog" aria-modal="true" aria-labelledby="nmT"><div class="ov-in">
+  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#nameSheet">취소</button><b id="nmT">친구 이름</b><button class="done" data-act="nameSave">저장</button></div>
+  <form id="nameForm"><div class="group in"><label class="row"><span>이름</span><input id="nmIn" maxlength="10" autocomplete="off"></label></div></form>
+  <p class="note" style="margin-top:12px">이 휴대폰에만 저장돼요.</p>
+</div></div>
+
+<div class="ov" id="sproutSheet" hidden role="dialog" aria-modal="true" aria-labelledby="sgT"><div class="ov-in center">
+  <div class="ov-top"><span></span><b>새싹</b><button class="done" data-act="close" data-ov="#sproutSheet">완료</button></div>
+  <div class="sg-art" id="sgArt"></div>
+  <h2 class="big-t" id="sgT"></h2><p class="cap" id="sgSub"></p>
+  <div id="sgNext"></div>
+  <ol class="sg-all" id="sgAll"></ol>
 </div></div>
 
 <div class="ov" id="reasonSheet" hidden role="dialog" aria-modal="true" aria-labelledby="reT"><div class="ov-in">
@@ -318,6 +337,11 @@
   <p class="cap">지금 기록은 덮어써져요.</p>
   <label class="btn wide tinted filebtn">파일 고르기<input type="file" id="imFile" accept="application/json,.json,.txt" hidden></label>
   <textarea id="imText" class="mono" rows="6" placeholder='{"app":"quit-plan", ...}' aria-label="백업 내용"></textarea>
+</div></div>
+
+<div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="trT" aria-describedby="trD"><div class="tr-hole" id="trHole"></div><div class="tr-box" id="trBox">
+  <h2 id="trT"></h2><p id="trD"></p>
+  <div class="tr-foot"><span class="tr-n" id="trN" role="img"></span><button class="tr-skip" data-act="tourSkip">건너뛰기</button><button class="btn small pri" id="trGo" data-act="tourNext">다음</button></div>
 </div></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

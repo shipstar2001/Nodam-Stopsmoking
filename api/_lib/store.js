@@ -38,3 +38,6 @@ export const alarmDb = () => {
     zdue: (k, now, n) => r.zrange(k, 0, now, { byScore: true, offset: 0, count: n })
   };
 };
+
+// 친구 모임 저장소: 알림 저장소에 응원 수를 세는 명령을 더해요.
+export const roomDb = () => { const r = redis(); return { ...alarmDb(), hsetnx: (k, f, v) => r.hsetnx(k, f, v), hincrby: (k, f, n) => r.hincrby(k, f, n) }; };

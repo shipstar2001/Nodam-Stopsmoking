@@ -44,6 +44,7 @@ export async function POST(request) {
     perDay: num(b.perDay),
     price: num(b.price),
     perPack: num(b.perPack) || 20,
+    pastN: Math.max(0, num(b.pastN)), pastWon: Math.max(0, num(b.pastWon)),
     tz: str(b.tz, 64) || 'Asia/Seoul',
     prefs: {
       milestones: prefs.milestones !== false,

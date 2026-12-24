@@ -7,5 +7,10 @@ export const PLATFORM = {
   async load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   save(k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
   openURL(url) { window.open(url, '_blank', 'noopener'); },
-  async shareText() { return false; }   // 웹은 파일 공유를 먼저 써요
+  async shareText() { return false; },  // 웹은 파일 공유를 먼저 써요
+  entry: () => location.href,           // 처음 열었을 때의 주소(초대 링크를 읽을 때 써요)
+  async inviteLink(code) { return location.origin + '/?f=' + code; },
+  log() { },                            // 이벤트 기록은 토스 앱에서만 해요
+  review: null,                         // 리뷰 요청도 토스 앱에만 있어요
+  tap() { if (navigator.vibrate) navigator.vibrate(8); }
 };

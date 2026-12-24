@@ -2,6 +2,7 @@
 export function memdb() {
   const m = new Map(), get = k => m.get(k) || m.set(k, {}).get(k);
   return {
+    keys: () => [...m.keys()],
     async hgetall(k) { const h = m.get(k); return h && Object.keys(h).length ? { ...h } : null; },
     async hset(k, o) { Object.assign(get(k), o); return 1; },
     async hsetnx(k, f, v) { const h = get(k); if (f in h) return 0; h[f] = v; return 1; },

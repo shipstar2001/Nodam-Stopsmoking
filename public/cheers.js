@@ -30,7 +30,7 @@ const GENERIC = [
   ['f3', 'firm', '"딱 한 대만"은 니코틴이 하는 말이에요. 내 말이 아니에요.'],
   ['f4', 'firm', '피울 이유는 매일 새로 생겨요. 안 피울 이유는 이미 정했어요.'],
   ['f5', 'firm', '갈망은 명령이 아니라 신호예요. 따르지 않아도 돼요.'],
-  ['f6', 'firm', '여기서 한 대 피우면 지금까지 버틴 날이 다시 0이 돼요.', 3 * DAY],
+  ['f6', 'firm', '여기서 한 대 피우면 이어 온 날이 끊겨요. 오늘도 0개비.', 3 * DAY],
   ['u1', 'fun', '라이터 없는 주머니, 생각보다 가볍죠?'],
   ['u2', 'fun', '담배 냄새 대신 섬유유연제 냄새 나는 사람이 되는 중이에요.'],
   ['u3', 'fun', '편의점 계산대에서 "담배 주세요" 안 하는 사람, 바로 나예요.'],
@@ -58,12 +58,13 @@ const VOW_FORMS = [
   r => `흔들릴 땐 이걸 떠올려요. ${r}`
 ];
 
-// ctx: { e(경과 ms), perDay, price, perPack, vows, tone, resisted, logged, now }
+// ctx: { e(경과 ms), perDay, price, perPack, pastN, pastWon, vows, tone, resisted, logged, now }
 // 반환: [{ id, cat, text, tone }]  (tone '' = 말투 없는 사실 문구)
 export function cheerPool(ctx) {
   const e = Math.max(0, Number(ctx.e) || 0), now = Number(ctx.now) || Date.now();
   const tone = TONES[ctx.tone] ? ctx.tone : 'mix';
-  const { n, money } = savedAt(e, ctx.perDay, ctx.price, ctx.perPack);
+  // 지난 도전에서 안 피운 개비와 지킨 돈(pastN, pastWon)도 합쳐요
+  const cur = savedAt(e, ctx.perDay, ctx.price, ctx.perPack), n = cur.n + (Number(ctx.pastN) || 0), money = cur.money + (Number(ctx.pastWon) || 0);
   const ds = (Number(ctx.perDay) || 0) * (Number(ctx.price) || 0) / (Number(ctx.perPack) || 20);
   const day = Math.floor(e / DAY) + 1, pack = Number(ctx.perPack) || 20;
   const out = [];

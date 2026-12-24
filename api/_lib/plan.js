@@ -25,7 +25,7 @@ const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
 
 export function money(sub, e) {
-  const { n, money } = savedAt(e, sub.perDay, sub.price, sub.perPack);
+  const cur = savedAt(e, sub.perDay, sub.price, sub.perPack), n = cur.n + (Number(sub.pastN) || 0), money = cur.money + (Number(sub.pastWon) || 0);
   const eq = equivText(money);
   return { n, money, line: `${won(money)} 아꼈어요${eq ? ` (${eq})` : ''} · ${n.toLocaleString('ko-KR')}개비 안 피움` };
 }
@@ -34,7 +34,7 @@ const dailySave = sub => (Number(sub.perDay) || 0) * (Number(sub.price) || 0) / 
 // 다음 보상(보상 사다리의 다음 단계) 진행: 절반, 받을 수 있음(날짜와 통장 둘 다)
 export function rewardState(sub, e) {
   const r = sub.vows && sub.vows.reward;
-  const g = rewardProgress(r, money(sub, e).money, e, dailySave(sub));
+  const g = rewardProgress(r, savedAt(e, sub.perDay, sub.price, sub.perPack).money, e, dailySave(sub)); // 보상은 이번 도전에서 모은 돈으로 세요
   if (!g) return null;
   const stage = g.ready ? 100 : g.half ? 50 : 0;
   return { id: `${r.id || ''}|${r.name}|${r.price}|${sub.quitAt}`, name: g.name, label: g.label, price: g.price, pct: g.pct, stage, days: g.daysLeft };
@@ -43,7 +43,7 @@ export function rewardState(sub, e) {
 // 이 구독자의 기록으로 만든 응원 문구들
 export function cheersFor(sub, now, catOnly) {
   const p = sub.prefs || {};
-  const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now });
+  const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, pastN: sub.pastN, pastWon: sub.pastWon, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now });
   return catOnly ? pool.filter(c => c.cat === catOnly) : pool;
 }
 // 응원 알림은 밤 11시(하루 마무리), 오전 11시, 오후 5시로 고정. 첫 번째가 하루 요약 알림이에요.

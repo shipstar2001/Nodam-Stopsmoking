@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { view, act, uidOf, validKey } from '../api/_lib/league.js';
+import { act as friends } from '../api/_lib/friends.js';
 import { memdb } from './memdb.mjs';
 
 const root = join(fileURLToPath(import.meta.url), '../../public'), port = Number(process.env.PORT) || 4173;
@@ -19,6 +20,9 @@ export const server = createServer(async (q, r) => {
       if (q.method === 'POST') { let t = ''; for await (const c of q) t += c; return json(await act(db, JSON.parse(t), Date.now())); }
       const k = q.headers['x-quit-key']; return json(await view(db, validKey(k) ? uidOf(k) : '', Date.now()));
     } catch (e) { return json({ error: e.message }, e.status || 500); }
+  }
+  if (u.pathname === '/api/friends') {
+    try { let t = ''; for await (const c of q) t += c; return json(await friends(db, JSON.parse(t), Date.now())); } catch (e) { return json({ error: e.message }, e.status || 500); }
   }
   if (u.pathname.startsWith('/api/')) return json({ error: '로컬에서는 쓸 수 없어요' }, 404);
   const p = normalize(decodeURIComponent(u.pathname)), f = extname(p) ? p : '/index.html';

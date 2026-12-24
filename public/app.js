@@ -9,9 +9,12 @@ import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEV
 import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { moneyModel, moneyChart, cravBins, columns, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from './charts.js';
+import { pastOf, moneyPoints } from './totals.js';
+import { GROW, sproutOf, sproutSvg, coinsOf, coin, pigSvg, stackSvg, STACK } from './widgets.js';
+import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -35,13 +38,13 @@ const TRIG = [['meal', '식사 후'], ['coffee', '커피'], ['alcohol', '술자�
 const TN = Object.fromEntries(TRIG);
 const DEF_PLANS = { meal: '바로 일어나서 양치', coffee: '실내에서 마시기', alcohol: '흡연자 따라 나가지 않기', stress: '3분 숨쉬기', morning: '물 한 컵, 바로 씻기', bored: '10분 걷기', people: '"끊었어요" 말하고 자리 옮기기' };
 const SUG = ['숨차지 않게 뛰기', '한 달 십만 원 아끼기', '담배 냄새 없애기', '소중한 사람과 오래 건강하게'];
-const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden';
+const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden', VK = 'quit-invite';
 
 const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['quest', '퀘스트', 'flag'], ['log', '기록', 'list'], ['me', '나', 'heart']];
 // 예전 탭 이름과 토스 콘솔에 등록한 화면 주소(home, sos, plan, body, log)를 새 탭으로 이어요
 const OLD = { plan: ['reward'], body: ['log', 'body'], log: ['log', 'crav'], guide: ['me'], sos: ['home'], league: ['quest', 'league'] };
 
-const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, tasks: [], seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, quest: blankQuest(), alarm: { on: { risk: false, stage: false, reward: false, record: false, todo: false }, riskHour: null, recordHour: 20, hide: false }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
+const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, tasks: [], seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, fr: { key: '', code: '', on: false, names: {}, cheers: 0 }, pig: 0, since: 0, asked: 0, sent: {}, quest: blankQuest(), alarm: { on: { risk: false, stage: false, reward: false, record: false, todo: false }, riskHour: null, recordHour: 20, hide: false }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, vows: true, tone: 'mix', cheers: 3 } });
 const norm = d => {
   const b = blank(), o = Object.assign(b, d || {});
   o.reward = Object.assign(blank().reward, o.reward || {});
@@ -53,11 +56,14 @@ const norm = d => {
   o.rewardsDone = Array.isArray(o.rewardsDone) ? o.rewardsDone.slice(-50) : [];
   o.reasons = Array.isArray(o.reasons) ? o.reasons.map(String).slice(0, 10) : [];
   o.checkins = Array.isArray(o.checkins) ? o.checkins.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(-1000) : [];
-  o.attempts = Array.isArray(o.attempts) ? o.attempts.filter(a => a && +a.start && +a.end).slice(-50) : [];
+  o.attempts = Array.isArray(o.attempts) ? o.attempts.filter(a => a && +a.start && +a.end).slice(-200) : [];
   if (!Array.isArray(o.badgesSeen)) o.badgesSeen = null;
   o.moves = Array.isArray(o.moves) ? o.moves.filter(m => m && +m.at && +m.amount > 0).map(m => ({ at: +m.at, amount: Math.round(+m.amount) })).slice(-200) : [];
   o.lg = Object.assign(blank().lg, o.lg || {});
   if (!Array.isArray(o.lg.wins)) o.lg.wins = [];
+  o.fr = Object.assign(blank().fr, o.fr || {});
+  if (!o.fr.names || typeof o.fr.names !== 'object') o.fr.names = {};
+  o.pig = Math.max(0, Math.floor(+o.pig || 0)); o.sent = o.sent && typeof o.sent === 'object' ? o.sent : {};
   o.quest = normQuest(o.quest);
   o.alarm = Object.assign(blank().alarm, o.alarm || {});
   o.alarm.on = Object.assign(blank().alarm.on, o.alarm.on || {});
@@ -84,8 +90,18 @@ const ls = {
 const el = () => S && S.quitAt ? Date.now() - S.quitAt : 0;
 const perCig = () => (S.price || 0) / (S.perPack || 20);
 const cigsAt = e => Math.max(0, Math.floor(e / DAY * (S.perDay || 0)));
-const unsmoked = () => cigsAt(el());
-const saved = () => unsmoked() * perCig();
+// 이번 도전만 센 값(보상 계산에 써요)과 지난 도전까지 합친 값
+const curCigs = () => cigsAt(el()), curSaved = () => curCigs() * perCig();
+let pastMemo = null, pastKey = '';
+function past() {
+  const A = S.attempts, k = [A.length, A.length && A[A.length - 1].end, S.quitAt, S.perDay, perCig()].join();
+  if (k !== pastKey) { pastKey = k; pastMemo = pastOf(A, { quitAt: S.quitAt, perDay: S.perDay, perCig: perCig() }); }
+  return pastMemo;
+}
+const unsmoked = () => past().cigs + curCigs();
+const saved = () => past().won + curSaved();
+const freeDays = () => Math.floor((past().ms + Math.max(0, el())) / DAY);
+const firstStart = () => past().runs.length ? past().runs[0].start : S.quitAt;
 const daily = () => (S.perDay || 0) * perCig();
 const parts = ms => { ms = Math.abs(ms); return { d: Math.floor(ms / DAY), h: Math.floor(ms % DAY / HOUR), m: Math.floor(ms % HOUR / MIN), s: Math.floor(ms % MIN / 1000) }; };
 const left = ms => ms >= 2 * YEAR ? Math.round(ms / YEAR) + '년' : ms >= 60 * DAY ? Math.round(ms / (30 * DAY)) + '개월' : ms >= DAY ? Math.ceil(ms / DAY) + '일' : ms >= HOUR ? Math.floor(ms / HOUR) + '시간 ' + Math.floor(ms % HOUR / MIN) + '분' : Math.max(1, Math.ceil(ms / MIN)) + '분';
@@ -107,6 +123,22 @@ function addCraving(o) {
   C = C.slice(0, 2000); save(true); renderAll(); checkBadges(); syncPushSoon();
 }
 function delCraving(id) { C = C.filter(x => x.id !== id); save(true); renderAll(); syncPushSoon(); }
+
+/* ---------- 이벤트 기록과 리뷰 요청 ---------- */
+// 어느 기능을 쓰는지만 세요. 피운 기록, 금액, 이유처럼 사용자가 남긴 내용은 보내지 않아요.
+const track = (name, params) => PLATFORM.log(name, params);
+const trackOnce = name => { if (S.sent[name]) return; S.sent[name] = Date.now(); save(true); track(name); };
+// 좋은 일이 있었던 직후에만, 두 달에 한 번까지 리뷰를 부탁해요. 최근 이틀 안에 피운 기록이 있으면 묻지 않아요.
+let reviewDue = false;
+function askReview() {
+  const now = Date.now(); if (!PLATFORM.review || S.checkins.length < 3 || now - S.asked < 60 * DAY || C.some(x => x.outcome === 'smoked' && now - x.at < 2 * DAY)) return;
+  reviewDue = true; setTimeout(sendReview, 1500);
+}
+// 축하 시트가 열려 있으면 닫힌 다음에 띄워요
+function sendReview() {
+  if (!reviewDue || !S || opened().length || tourAt >= 0) return;
+  reviewDue = false; PLATFORM.review().then(ok => { if (!ok || !S) return; S.asked = Date.now(); save(true); track('review_ask'); });
+}
 
 /* ---------- 오늘 ---------- */
 const GOALS = [[1, '첫 하루'], [3, '3일'], [7, '1주'], [14, '2주'], [30, '한 달'], [50, '50일'], [100, '100일'], [200, '200일'], [365, '1년']];
@@ -130,9 +162,9 @@ function renderHome() {
   $('#today').textContent = fmtDay(now.getTime()) + ' ' + WD[now.getDay()] + '요일';
   renderClock();
   const ok = C.filter(x => x.outcome === 'resisted').length;
-  $('#stats').innerHTML = [[won(saved()), '지킨 돈'], [num(unsmoked()) + '개비', '안 피움'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
+  $('#stats').innerHTML = [[won(saved()), '지킨 돈'], past().runs.length ? [num(freeDays()) + '일', '총 금연'] : [num(unsmoked()) + '개비', '안 피움'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
   $('#week').innerHTML = weekHtml();
-  renderDay();
+  renderSprout(); renderPig(); renderDay();
   // 보상
   const st = ladSt(), rd = st.find(x => x.ready), nx = st.find(x => !x.done && !x.ready && x.price > 0), pt = pot();
   const cl = $('#claimCard'); cl.hidden = !rd;
@@ -142,7 +174,51 @@ function renderHome() {
   // 몸
   const cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop(), nb = nextStage(e);
   $('#bodyCard').innerHTML = gl(icon('health')) + '<span class="rt"><em>지금 몸은</em><b>' + esc(cur ? cur.title : '회복을 준비하고 있어요') + '</b>' + (nb ? '<small>' + esc(left(nb.at - e) + ' 뒤 · ' + nb.title) + '</small>' : '') + '</span>' + CHEV;
-  renderLeagueCard(); renderCheer(); renderAlarmAsk(); renderTodoCard();
+  renderLeagueCard(); renderFriendCard(); renderCheer(); renderAlarmAsk(); renderTodoCard();
+}
+
+/* 새싹: 체크한 날을 모두 더해서 자라요 */
+const checkDays = () => new Set(S.checkins).size;
+const quiet = matchMedia('(prefers-reduced-motion:reduce)');
+function renderSprout() {
+  const g = sproutOf(checkDays()), on = checkedToday(), wait = el() < 0;
+  $('#sproutCard').innerHTML = '<span class="wg-art">' + sproutSvg(g.n) + '</span><b>' + g.name + '</b><small>' + (g.next ? g.next + '까지 ' + g.left + '일' : '체크한 날 ' + num(g.n) + '일') + '</small><span class="wg-go' + (on || wait ? ' off' : '') + '">' + (on ? CHECK + '체크했어요' : wait ? '시작 전' : '오늘 체크') + '</span>';
+}
+function openSprout() {
+  const g = sproutOf(checkDays());
+  $('#sgArt').innerHTML = sproutSvg(g.n); $('#sgT').textContent = g.name; $('#sgSub').textContent = '체크한 날 ' + num(g.n) + '일';
+  $('#sgNext').innerHTML = !g.next ? '' : '<div class="nx"><span>' + g.next + '</span><span>' + g.left + '일 남음</span></div>' + barHtml(g.p);
+  $('#sgAll').innerHTML = GROW.map((x, i) => '<li class="' + (i <= g.i ? 'on' : '') + (i === g.i ? ' now' : '') + '">' + sproutSvg(x[0]) + '<b>' + x[1] + '</b><small>' + (x[0] ? x[0] + '일' : '시작') + '</small></li>').join('');
+  openOv('#sproutSheet');
+}
+
+/* 저금통: 안 피운 담배 한 개비가 동전 하나. 누르면 쌓인 동전이 저금통으로 들어가요 */
+let pigBusy = false;
+const coins = () => coinsOf(unsmoked(), S.pig, saved(), perCig());
+function renderPig() {
+  if (pigBusy) return; if (S.pig > unsmoked()) S.pig = unsmoked(); // 시작 시각이나 흡연량을 고쳐 줄었을 때
+  const c = coins(), e = el(), wait = S.perDay ? (curCigs() + 1) / S.perDay * DAY - e : 0;
+  $('#pigCard').innerHTML = '<span class="wg-art pg">' + stackSvg(c.n) + pigSvg + '</span><b id="pigWon">' + esc(won(c.inside)) + '</b><small>안 쓴 담뱃값</small><span class="wg-go' + (c.n ? '' : ' off') + '">' + (c.n ? '동전 ' + num(c.n) + '개 넣기' : left(wait) + ' 뒤 +1개') + '</span>';
+}
+function dropCoins() {
+  if (pigBusy) return; const c = coins(); if (!c.n) return setTab('reward');
+  // 화면이 닫혀도 기록이 남게 먼저 저장하고 움직임을 보여 줘요
+  S.pig = unsmoked(); save(true); track('coin_drop');
+  const card = $('#pigCard'), art = card.querySelector('.pg'), pig = art.querySelector('.pig'), n = Math.min(STACK, c.n), end = () => { pigBusy = false; renderPig(); };
+  if (quiet.matches || !art.animate) return end();
+  pigBusy = true; card.querySelector('.wg-go').classList.add('off');
+  const A = art.getBoundingClientRect(), P = pig.getBoundingClientRect(), T = art.querySelector('.stack-c').getBoundingClientRect(), x0 = T.left - A.left + T.width / 2, slotX = P.left - A.left + P.width * .5, slotY = P.top - A.top + P.height * .22;
+  for (let i = 0; i < n; i++) {
+    const m = document.createElement('i'), y0 = T.bottom - A.top - T.height * (.12 + (n - 1 - i) * .1), dx = slotX - x0, dy = slotY - y0, up = Math.min(y0, slotY) - 24 - y0;
+    m.className = 'cn'; m.innerHTML = coin; m.style.left = x0 + 'px'; m.style.top = y0 + 'px'; art.append(m);
+    const go = m.animate([{ transform: 'translate(0,0) scale(.9)', opacity: 0 }, { opacity: 1, offset: .02 }, { transform: 'translate(' + dx * .5 + 'px,' + up + 'px) scale(1.1) rotate(160deg)', offset: .5, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: 'translate(' + dx + 'px,' + (dy - 4) + 'px) scale(.8) rotate(360deg)', opacity: 1, offset: .92 }, { transform: 'translate(' + dx + 'px,' + (dy + 8) + 'px) scale(.45) rotate(360deg)', opacity: 0 }], { duration: 560, delay: i * 110, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' });
+    setTimeout(() => { const s = art.querySelector('.stack-c'); if (s) s.outerHTML = stackSvg(n - 1 - i); }, i * 110 + 20);
+    go.onfinish = () => {
+      m.remove(); PLATFORM.tap(); $('#pigWon').textContent = won(c.inside + c.won * (i + 1) / n);
+      pig.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07,.93)' }, { transform: 'scale(1)' }], { duration: 150 });
+      if (i === n - 1) setTimeout(end, 260);
+    };
+  }
 }
 
 // 최근 7일: 피운 날, 체크한 날, 담배 없이 지낸 날
@@ -162,7 +238,7 @@ let cheerCur = '', cheerList = [], cheerSeen = [], cheerCat = '', cheerTab = 'al
 function cheerCtx() {
   const P = S.pledge, tt = topTrigger();
   return {
-    e: el(), perDay: S.perDay, price: S.price, perPack: S.perPack, tone: S.notify.tone, now: Date.now(),
+    e: el(), perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: past().cigs, pastWon: past().won, tone: S.notify.tone, now: Date.now(),
     resisted: C.filter(x => x.outcome === 'resisted').length, logged: C.length,
     cravDrop: (cd => cd.pct > 0 ? cd : null)(cravDrop()), checkStreak: checkStreak(),
     vows: {
@@ -220,9 +296,15 @@ function maxCheckStreak() {
 function checkin() {
   if (checkedToday() || el() < 0) return;
   S.checkins.push(todayKey()); S.checkins = S.checkins.slice(-1000); save(true);
-  if (navigator.vibrate) navigator.vibrate(12);
+  PLATFORM.tap();
   renderAll(); checkBadges(); afterStars(); syncPushSoon(); syncAlarm();
+  const art = $('#sproutCard .sprout'); if (art) art.classList.add('grow');
   if (S.lg.on) lgSend('check').catch(() => { });
+  if (S.fr.on) frSend('check').catch(() => { });
+  track('daily_check', { total: checkDays() });
+  // 시작하고 2주가 지난 뒤에도 기록하는지: 14일째부터 일주일 안의 첫 체크를 한 번만 세요
+  if (S.since && Date.now() - S.since >= 13 * DAY && Date.now() - S.since < 21 * DAY) trackOnce('check_day14');
+  if ([7, 14, 30].includes(checkStreak())) askReview();
 }
 
 /* ---------- 보상 ---------- */
@@ -233,16 +315,16 @@ function lad() {
   for (const s of STEPS) if (!L.items[s.id]) L.items[s.id] = { name: '', price: defaultPrice(s, daily(), L.ratio || 0.5) };
   return L;
 }
-const ladSt = () => ladderState(lad(), Math.max(0, el()), saved(), daily());
-const pot = () => potOf(lad(), saved());
+const ladSt = () => ladderState(lad(), Math.max(0, el()), curSaved(), daily());
+const pot = () => potOf(lad(), curSaved());
 const buyByName = name => BUYS.find(b => b.name === name);
 const stepIcon = x => { const b = x.name && buyByName(x.name); return b ? buyIcon(b.id) : icon('gift'); };
-const movedNow = () => movedSum(S.moves.filter(m => m.at >= S.quitAt));
+const movedNow = () => movedSum(S.moves.filter(m => m.at >= firstStart()));
 const unmoved = () => Math.max(0, Math.round(saved()) - movedNow());
 
 function renderReward() {
   const e = Math.max(0, el()), ds = daily(), hz = HORIZONS.find(x => x.id === horizon), at = e + hz.days * DAY;
-  const money = cigsAt(at) * perCig();
+  const money = past().won + cigsAt(at) * perCig();
   $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : '지금까지 지킨 돈';
   $('#mBig').innerHTML = num(money) + '<em>원</em>';
   renderNextCig();
@@ -254,8 +336,8 @@ function renderReward() {
   $('#mBuy').innerHTML = rows.join('');
   // 안 산 담배 영수증
   const n = unsmoked(), mv = movedNow(), um = unmoved();
-  $('#receipt').hidden = el() < 0;
-  $('#receipt').innerHTML = '<h2>안 산 담배 영수증</h2><p class="rdate">' + fmtDot(S.quitAt) + ' ~ ' + fmtDot(Date.now()) + '</p>' +
+  $('#receipt').hidden = el() < 0 && !n;
+  $('#receipt').innerHTML = '<h2>안 산 담배 영수증</h2><p class="rdate">' + fmtDot(firstStart()) + ' ~ ' + fmtDot(Date.now()) + '</p>' +
     '<dl><div><dt>담배 ' + num(n) + '개비</dt><dd>' + (n / (S.perPack || 20)).toFixed(1) + '갑</dd></div><div><dt>한 갑</dt><dd>' + esc(won(S.price)) + '</dd></div><div><dt>되찾은 시간 (1개비 ' + CIG_MIN + '분)</dt><dd>' + mins(n * CIG_MIN) + '</dd></div></dl>' +
     '<dl><div class="tot"><dt>안 쓴 돈</dt><dd>' + esc(won(saved())) + '</dd></div><div><dt>내 저축 계좌로 옮긴 돈</dt><dd>' + esc(won(mv)) + '</dd></div>' + (saved() > 0 ? barHtml(mv / saved()) : '') + '</dl>' +
     '<button class="btn wide tinted" data-act="move">' + (um > 0 ? esc(won(um)) + ' 옮기고 기록하기' : '옮긴 돈 보기') + '</button>';
@@ -283,7 +365,7 @@ const CHECK_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d
 let mModel = null;
 function renderMoneyChart(e, at, money) {
   const box = $('#mChart'); box.hidden = money <= 0; mModel = null; if (money <= 0) return;
-  const now = Date.now(), start = Math.min(now, S.quitAt), o = { start: S.quitAt > now ? now : start, now, end: now + (at - e), saved: saved(), money };
+  const now = Date.now(), start = Math.min(now, firstStart()), o = { start, now, end: now + (at - e), saved: saved(), money, pts: moneyPoints(past(), S.quitAt, now, saved()) };
   mModel = moneyModel(o); const yr = at - e > 300 * DAY;
   box.innerHTML = moneyChart(o, [fmtMD(o.start), at > e ? (yr ? fmtDot(o.end).slice(0, 7) : fmtMD(o.end)) : '오늘']);
   box.setAttribute('aria-label', fmtDay(o.start) + '부터 모인 돈, 오늘 ' + won(saved()) + (at > e ? ', ' + fmtDay(o.end) + ' ' + won(money) : ''));
@@ -302,9 +384,9 @@ function renderNextCig() {
   if (mHold) return;
   const hz = HORIZONS.find(x => x.id === horizon), e = el();
   let t;
-  if (hz.days) t = fmtDate(Date.now() + hz.days * DAY) + ' · 지금보다 ' + won(cigsAt(Math.max(0, e) + hz.days * DAY) * perCig() - saved()) + ' 더';
+  if (hz.days) t = fmtDate(Date.now() + hz.days * DAY) + ' · 지금보다 ' + won(cigsAt(Math.max(0, e) + hz.days * DAY) * perCig() - curSaved()) + ' 더';
   else if (e < 0 || !S.perDay) t = '하루 ' + won(daily()) + '씩 모여요';
-  else t = left((unsmoked() + 1) / S.perDay * DAY - e) + ' 뒤 +' + won(perCig()) + ' · 하루 ' + won(daily());
+  else t = left((curCigs() + 1) / S.perDay * DAY - e) + ' 뒤 +' + won(perCig()) + ' · 하루 ' + won(daily());
   $('#mSub').textContent = t;
 }
 let stepId = null;
@@ -331,7 +413,7 @@ function claimStep(id) {
   const st = ladSt().find(x => x.id === id); if (!st || !st.ready) return;
   lad().claimed[id] = Date.now();
   S.rewardsDone.push({ name: st.name || st.label + ' 보상', price: st.price, at: Date.now() });
-  save(true); renderAll(); toast(stepName(st) + ', 축하해요!'); setTimeout(checkBadges, 3000); syncPush();
+  save(true); renderAll(); toast(stepName(st) + ', 축하해요!'); setTimeout(checkBadges, 3000); syncPush(); track('reward_claim'); askReview();
 }
 function openMove() { $('#mvAmt').value = unmoved() || ''; renderMoves(); openOv('#moveSheet'); }
 function renderMoves() { $('#mvList').innerHTML = S.moves.map((m, i) => [m, i]).reverse().slice(0, 30).map(([m, i]) => '<li><span class="rt"><b>' + esc(won(m.amount)) + '</b><small>' + esc(fmtDay(m.at)) + '</small></span><button class="x" data-act="delMove" data-i="' + i + '" aria-label="삭제">×</button></li>').join(''); }
@@ -374,7 +456,7 @@ function questCtx() {
   const e = Math.max(0, el()), best = Math.max(S.best || 0, e), ck = new Set(S.checkins);
   return {
     nowDays: e / DAY, bestDays: best / DAY, by, resisted: Object.values(by).reduce((a, x) => a + x, 0), todo: S.todo, reasons: S.reasons.length, note: !!S.note.trim(),
-    breaths: S.quest.breaths, streak: maxCheckStreak(), checkins: S.checkins.length, rewards: S.rewardsDone.length, moves: S.moves.length, unsmoked: cigsAt(best),
+    breaths: S.quest.breaths, streak: maxCheckStreak(), checkins: S.checkins.length, rewards: S.rewardsDone.length, moves: S.moves.length, unsmoked: Math.max(cigsAt(best), unsmoked()),
     fullDays: Object.entries(S.quest.day).filter(([k, v]) => v.length === 2 && ck.has(k)).length
   };
 }
@@ -418,6 +500,7 @@ function dqDone(id, on) {
   save(true); if (on && navigator.vibrate) navigator.vibrate(12);
   renderHome(); renderQuest(); if (on) afterStars();
   if (S.lg.on && S.lg.v === 2 && lgV && lgV.joined) lgSend('quest', { n: l.length }).catch(() => { });
+  if (S.fr.on) frSend('quest', { n: l.length }).catch(() => { });
 }
 function dqTap(id) {
   const d = dqInfo(id), on = dayDone().includes(id);
@@ -461,7 +544,7 @@ function renderJourney(cur) {
 }
 function renderQuest() {
   const seg = $('#qSeg'); seg.hidden = !PLATFORM.league; if (!PLATFORM.league) qsub = 'quest';
-  seg.innerHTML = segHtml([['quest', '퀘스트'], ['league', '대회']], qsub, 'qsub');
+  seg.innerHTML = segHtml([['quest', '퀘스트'], ['league', '대회'], ['friend', '친구']], qsub, 'qsub');
   $$('[data-qsub]').forEach(v => v.hidden = v.dataset.qsub !== qsub);
   questNow();
   const cur = chNow(); if (chOpen === null || !qMap.some(c => c.id === chOpen)) chOpen = (got(cur) ? cur : qMap.find(got) || cur).id;
@@ -491,7 +574,7 @@ function questGo(go, id) {
 }
 function claimQuest(id) {
   const { q, i } = findQ(id); if (!q || q.st !== 'ready') return;
-  S.quest.done[id] = Date.now(); save(true); if (navigator.vibrate) navigator.vibrate(q.boss ? [20, 60, 40] : 15);
+  S.quest.done[id] = Date.now(); save(true); track('quest_claim'); if (navigator.vibrate) navigator.vibrate(q.boss ? [20, 60, 40] : 15);
   questNow(); const clear = qMap[i].clear; if (clear || q.boss) chOpen = null; if (clear) checkBadgesQuiet();
   renderAll();
   if (!q.boss && !clear) return afterStars(q.title + ' · 별 +' + q.star);
@@ -565,14 +648,26 @@ function renderLeague() {
 const lgRow = (x, v) => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n' + (x.rank <= 3 && x.n ? ' top' : '') + '">' + x.rank + '</span><span class="rt"><b>' + esc(x.name) + (x.me ? ' (나)' : '') + '</b><span class="lane">' + hbar([[x.n, 'ok']], v.len) + '<small>' + x.n + '일</small><small class="st1">' + STAR + x.stars + '</small></span>' + (x.again ? '<small>다시 도전 중</small>' : '') + '</span>' +
   (x.me ? '<span class="hb got1" role="img" aria-label="받은 응원 ' + x.cheers + '">' + icon('heart') + x.cheers + '</span>' : '<button class="hb' + (v.now.cheered.includes(x.id) ? ' on' : '') + '" data-act="lgCheer" data-id="' + x.id + '" aria-label="' + esc(x.name) + ' 응원하기">' + icon('heart') + (x.cheers || '') + '</button>') + '</div>';
 function rollNick() { nick = [Math.floor(Math.random() * ADJ.length), Math.floor(Math.random() * ANI.length)]; $('#joName').textContent = nameOf(...nick); }
-function openJoin() { if (S.lg.a >= 0) { nick = [S.lg.a, S.lg.b]; $('#joName').textContent = nameOf(...nick); } else rollNick(); $('#joAgree').checked = false; $('#joGo').disabled = true; openOv('#joinSheet'); }
+// 참가 시트: 대회(league), 모임 만들기(create), 초대받은 모임 들어가기(friend)가 같이 써요
+const JOIN = {
+  league: ['대회 참가', '참가하기', '다른 참가자에게 별명, 날짜별 금연 체크, 퀘스트 별 개수, 다시 시작 여부가 보이고 대회 서버에 최대 90일 저장되는 데 동의해요. 대회에서 나가면 바로 지워져요.'],
+  create: ['친구 모임', '만들기', ''], friend: ['친구 모임', '들어가기', '']
+};
+JOIN.create[2] = JOIN.friend[2] = '모임 사람들에게 별명, 날짜별 금연 체크, 퀘스트 별 개수, 받은 응원 수가 보이고 모임 서버에 저장되는 데 동의해요. 초대받은 사람은 들어오기 전에 별명 하나와 인원만 볼 수 있어요. 피웠다고 기록한 날도 저장되지만 체크하지 않은 날로만 보여요. 나가면 바로 지워지고, 30일 동안 아무도 쓰지 않으면 모임도 지워져요.';
+let joinMode = 'league';
+function openJoin(mode) {
+  joinMode = mode; [$('#joT').textContent, $('#joGo').textContent, $('#joText').textContent] = JOIN[mode];
+  if (S.lg.a >= 0) { nick = [S.lg.a, S.lg.b]; $('#joName').textContent = nameOf(...nick); } else rollNick();
+  $('#joAgree').checked = false; $('#joGo').disabled = true; openOv('#joinSheet');
+}
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
 async function joinGo() {
   if (!$('#joAgree').checked) return;
-  $('#joGo').disabled = true;
-  if (!S.lg.key) S.lg.key = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
-  [S.lg.a, S.lg.b] = nick; save(true);
+  $('#joGo').disabled = true; [S.lg.a, S.lg.b] = nick;
   try {
-    let v = await lgSend('join', { a: nick[0], b: nick[1], agree: true, v: 2 }); S.lg.v = 2; save(true);
+    if (joinMode !== 'league') return await frJoin();
+    if (!S.lg.key) S.lg.key = newKey(); save(true);
+    let v = await lgSend('join', { a: nick[0], b: nick[1], agree: true, v: 2 }); S.lg.v = 2; save(true); track('league_join');
     if (v.joined && checkedToday() && !v.now.checked && v.today === todayKey()) v = await lgSend('check');
     if (v.joined && dayDone().length) v = await lgSend('quest', { n: dayDone().length });
     closeOv('#joinSheet'); toast(v.joined ? '참가했어요' : dMD(v.next.start) + '에 시작해요');
@@ -584,6 +679,119 @@ async function leave() {
   leaveArmed = false;
   try { await lgSend('leave'); S.lg.on = false; save(true); toast('대회 기록을 지웠어요'); } catch (e) { toast(e.message); }
 }
+
+/* ---------- 친구 모임 ---------- */
+// frV: 내 모임, frInv: 아직 답하지 않은 초대 코드, frPeek: 그 초대의 인원과 초대한 별명
+let frV = null, frErr = '', frBusy = false, frInv = '', frPeek = null, frName = '';
+const codeText = c => c.slice(0, 4) + '-' + c.slice(4);
+const cleanInv = v => { const c = String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return /^[2-9A-HJKMNP-Z]{8}$/.test(c) ? c : ''; };
+const setInv = c => { frInv = c; frPeek = null; PLATFORM.save(VK, c); };
+const inviteIn = url => { try { return cleanInv(new URL(url).searchParams.get('f')); } catch (e) { return ''; } };
+async function frCall(b) {
+  const r = await fetch(PLATFORM.api + '/api/friends', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).catch(() => { throw new Error('모임 서버에 연결하지 못했어요'); });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d || d.error) throw Object.assign(new Error(d && d.error || '모임 서버에 연결하지 못했어요'), { status: r.status });
+  return d;
+}
+function frApply(v) {
+  if (!v.joined) { frGone(); return v; }
+  frV = v; frErr = ''; const me = v.list.find(x => x.me), n = me.cheers - S.fr.cheers;
+  if (n > 0) toast('친구에게 응원을 ' + n + '번 받았어요');
+  if (!S.fr.on || S.fr.code !== v.code || n) { S.fr.on = true; S.fr.code = v.code; S.fr.cheers = me.cheers; save(true); }
+  renderFriends(); renderFriendCard(); return v;
+}
+const frSend = async (action, extra) => frApply(await frCall({ action, key: S.fr.key, code: S.fr.code, ...extra }));
+function frGone() { S.fr = { ...S.fr, code: '', on: false, names: {}, cheers: 0 }; frV = null; save(true); renderFriends(); renderFriendCard(); }
+async function frLoad() {
+  if (!PLATFORM.league || !S || frBusy) return; frBusy = true; frErr = '';
+  const failed = e => { frErr = navigator.onLine === false ? '인터넷에 연결되면 볼 수 있어요' : e.message; };
+  if (S.fr.on) try {
+    const v = await frSend('view'), now = v.today === todayKey();
+    // 오프라인일 때 누른 오늘 체크와 퀘스트를 이어서 보내요(서버 날짜가 오늘일 때만)
+    if (v.joined && now && !v.checked && checkedToday()) await frSend('check');
+    if (v.joined && now && v.quest !== dayDone().length) await frSend('quest', { n: dayDone().length });
+  } catch (e) { if (e.status === 404) { frGone(); toast('쓰지 않은 지 30일이 지나 모임이 지워졌어요'); } else failed(e); }
+  if (frInv && frInv === S.fr.code) setInv('');
+  if (frInv) try { frPeek = await frCall({ action: 'view', key: S.fr.key || newKey(), code: frInv }); }
+  catch (e) { if (e.status === 404) { setInv(''); toast(e.message); } else failed(e); }
+  frBusy = false; renderFriends(); renderFriendCard();
+}
+const frLabel = x => S.fr.names[x.id] || x.name;
+const frFace = x => (S.fr.names[x.id] || x.name.split(' ').pop()).slice(0, 1);
+function renderFriendCard() {
+  const c = $('#friendCard'), v = frV; c.hidden = !(v && S.fr.on); if (c.hidden) return;
+  c.innerHTML = gl(icon('people')) + '<span class="rt"><em>친구 모임 ' + v.day + '일째</em><b>' + (v.count > 1 ? '오늘 ' + v.count + '명 중 ' + v.done + '명 체크' : '친구를 초대해 보세요') + '</b></span>' + CHEV + (v.count > 1 ? barHtml(v.done / v.count) : '');
+}
+const frInviteCard = () => {
+  const p = frPeek; if (!frInv || !p) return '';
+  const busy = S.fr.on, full = p.full;
+  return '<section class="card fr-inv"><p class="lbl">받은 초대</p><h2 class="big-t">' + esc(p.host) + '님의 모임</h2><p class="cap">' + (full ? '다섯 명이 다 찼어요.' : busy ? '지금 모임에서 나가면 들어갈 수 있어요.' : p.count + '명이 함께하고 있어요.') + '</p>' + (full || busy ? '' : '<button class="btn pri wide" data-act="frIn">들어가기</button>') + '<button class="link" data-act="frNo">초대 지우기</button></section>';
+};
+function renderFriends() {
+  const box = $('#friends'), v = frV; if (!box || !PLATFORM.league || !S || (document.activeElement && document.activeElement.id === 'frCode')) return;
+  const err = frErr ? '<section class="card"><p class="cap">' + esc(frErr) + '</p><button class="btn small tinted" data-act="frRetry" style="margin-top:12px">다시 시도</button></section>' : '';
+  if (S.fr.on && !v) { box.innerHTML = err || '<p class="loading">불러오는 중…</p>'; return; }
+  if (!S.fr.on) {
+    box.innerHTML = err + (frInviteCard() || '<section class="card lg-hero"><h2>친구와 함께 끊기</h2><p class="s">다섯 명까지 서로의 체크를 보고 응원해요</p><button class="btn wide" data-act="frNew">모임 만들기</button></section>') +
+      '<section class="group"><form class="row fr-code" id="frForm"><input id="frCode" placeholder="초대 코드" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="초대 코드"><button class="btn small tinted" type="submit">들어가기</button></form></section>';
+    return;
+  }
+  const L = v.list, me = L.find(x => x.me), solo = v.count === 1, room = v.count < v.max;
+  box.innerHTML = err + frInviteCard() + '<section class="card lg-hero"><div class="lg-top"><div><p class="lbl">오늘 체크</p><p class="lg-rk">' + v.done + '<em>/ ' + v.count + '명</em></p></div><div class="lg-of"><p class="lbl">' + v.len + '일 중 ' + v.day + '일째</p><p class="s">' + dMD(v.end) + '까지</p></div></div>' +
+    '<ul class="faces">' + L.map(x => '<li class="' + (x.on ? 'on' : '') + '"><i>' + esc(frFace(x)) + (x.on ? '<s>' + CHECK + '</s>' : '') + '</i><span>' + (x.me ? '나' : esc(S.fr.names[x.id] || x.name.split(' ').pop())) + '</span></li>').join('') + (room ? '<li><button data-act="frInvite" aria-label="친구 초대하기"><i class="add"></i><span>초대</span></button></li>' : '') + '</ul>' +
+    (v.checked ? (solo ? '<button class="btn wide" data-act="frInvite">친구 초대하기</button>' : '') : '<button class="btn wide" data-act="frCheck">오늘도 비흡연자</button>') + '</section>' +
+    (v.last && v.day <= 3 ? '<section class="card nav-card">' + gl(icon('trophy')) + '<span class="rt"><em>지난 2주 1위</em><b>' + esc(v.last.names.map(x => x.me ? '나' : S.fr.names[x.id] || x.name).join(', ')) + '</b><small>체크 ' + v.last.n + '일</small></span></section>' : '') +
+    '<h2 class="sec">순위</h2><section class="group">' + L.map(x => '<div class="row lg-row' + (x.me ? ' me' : '') + '"><span class="n' + (x.rank === 1 && x.n ? ' top' : '') + '">' + x.rank + '</span>' + (x.me ? '<span class="rt">' : '<button class="rt" data-act="frName" data-id="' + x.id + '" aria-label="' + esc(frLabel(x)) + ' 이름 바꾸기">') + '<b>' + esc(frLabel(x)) + (x.me ? ' (나)' : '') + '</b><span class="mini-dots" role="img" aria-label="' + v.len + '일 중 ' + x.n + '일 체크">' + x.days.map((d, i) => '<i class="' + (d ? 'on' : i + 1 > v.day ? 'yet' : '') + (i + 1 === v.day ? ' td' : '') + '"></i>').join('') + '</span><small>' + x.n + '일<span class="st1">' + STAR + x.stars + '</span></small>' + (x.me ? '</span>' : '</button>') +
+      (x.me ? '<span class="hb got1" role="img" aria-label="받은 응원 ' + x.cheers + '">' + icon('heart') + x.cheers + '</span>' : '<button class="hb' + (v.cheered.includes(x.id) ? ' on' : '') + '" data-act="frCheer" data-id="' + x.id + '" aria-label="' + esc(frLabel(x)) + ' 응원하기">' + icon('heart') + (x.cheers || '') + '</button>') + '</div>').join('') + '</section>' +
+    (room ? '<section class="group"><button class="row tap" data-act="frCopy">' + '<span class="rt"><b>초대 코드</b></span><span class="val code">' + codeText(v.code) + '</span><span class="go">복사</span></button></section>' : '') +
+    '<button class="link red" data-act="frLeave" id="frLeaveBtn">모임에서 나가기</button>';
+}
+async function frJoin() {
+  if (!S.fr.key) S.fr.key = newKey(); save(true); const made = joinMode === 'create';
+  let v = frApply(await frCall({ action: made ? 'create' : 'join', key: S.fr.key, code: made ? undefined : frInv, a: nick[0], b: nick[1], agree: true }));
+  setInv(''); track(made ? 'friend_create' : 'friend_join'); closeOv('#joinSheet');
+  if (v.today === todayKey()) { if (checkedToday() && !v.checked) v = await frSend('check'); if (dayDone().length) await frSend('quest', { n: dayDone().length }); }
+  toast(made ? '모임을 만들었어요' : '모임에 들어왔어요');
+}
+async function frInvite() {
+  const code = S.fr.code, url = await PLATFORM.inviteLink(code); track('friend_invite');
+  shareMsg('같이 담배 끊자. 초대 코드는 ' + codeText(code) + '야.' + (url ? '\n' + url : ''));
+}
+let frArmed = false;
+async function frLeave() {
+  if (!frArmed) { frArmed = true; $('#frLeaveBtn').textContent = '한 번 더 누르면 기록이 지워져요'; setTimeout(() => { frArmed = false; renderFriends(); }, 4000); return; }
+  frArmed = false;
+  try { await frCall({ action: 'leave', key: S.fr.key, code: S.fr.code }); frGone(); toast('모임에서 나왔어요'); if (frInv) frLoad(); } catch (e) { toast(e.message); }
+}
+function frFind(text) { const c = cleanInv(text); if (!c) { toast('초대 코드 여덟 글자를 확인해 주세요'); return; } setInv(c); document.activeElement.blur(); frLoad(); }
+function frRename() {
+  const v = $('#nmIn').value.trim().slice(0, 10); if (v) S.fr.names[frName] = v; else delete S.fr.names[frName];
+  save(true); closeOv('#nameSheet'); renderFriends();
+}
+
+/* ---------- 사용법: 실제 화면을 하나씩 짚어 줘요 ---------- */
+let tourAt = -1, tourL = [];
+function startTour() { tourL = TOUR.filter(t => !t.league || PLATFORM.league); tourGo(0); }
+function tourGo(i) {
+  if (i >= tourL.length) return endTour(true);
+  const t = tourL[tourAt = i]; opened().forEach(o => closeOv('#' + o.id)); setTab(t.tab, t.sub);
+  $('#tour').hidden = false; $('#tour').firstElementChild.style.opacity = 0;
+  $(t.at).scrollIntoView({ block: 'center' }); requestAnimationFrame(tourPlace);
+  $('#trN').innerHTML = tourL.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); $('#trN').setAttribute('aria-label', tourL.length + '단계 중 ' + (i + 1) + '단계');
+  $('#trT').textContent = t.t; $('#trD').textContent = t.d; $('#trGo').textContent = i === tourL.length - 1 ? '시작하기' : '다음'; $('#trGo').focus({ preventScroll: true });
+}
+function tourPlace() {
+  if (tourAt < 0) return;
+  const r = $(tourL[tourAt].at).getBoundingClientRect(), H = innerHeight, top = Math.max(8, r.top - 6), bot = Math.min(H - 8, r.bottom + 6), hole = $('#trHole'), box = $('#trBox'), b = box.offsetHeight;
+  Object.assign(hole.style, { opacity: 1, left: Math.max(6, r.left - 6) + 'px', top: top + 'px', width: Math.min(innerWidth - 12, r.width + 12) + 'px', height: bot - top + 'px' });
+  // 자리가 넓은 쪽에 설명을 놓고, 둘 다 좁으면 아래쪽에 겹쳐 놓아요
+  box.style.top = (H - bot >= b + 24 ? bot + 14 : top >= b + 24 ? top - b - 14 : H - b - 20) + 'px';
+}
+function endTour(done) {
+  if (tourAt < 0) return; tourAt = -1; $('#tour').hidden = true; track(done ? 'tour_done' : 'tour_skip');
+  if (frInv) setTab('quest', 'friend'); else setTab('home');
+}
+window.addEventListener('resize', () => tourPlace());
 
 /* ---------- 기록: 몸 ---------- */
 const nextStage = e => STAGES.find(s => s.at > e);
@@ -703,7 +911,7 @@ function renderCal() {
   // 지난 도전과 이번 도전이 이어진 날
   const A = S.attempts.slice(-4).map(a => ({ s: a.start, d: (a.end - a.start) / DAY })), c = $('#tryCard'), cur = el() / DAY; c.hidden = !A.length || cur < 0; if (c.hidden) return;
   const all = [{ s: S.quitAt, d: cur, now: true }, ...A.reverse()], best = Math.max(...A.map(a => a.d), (S.best || 0) / DAY), mx = Math.max(...all.map(a => a.d), .01), len = d => d >= 1 ? num(d) + '일' : num(d * 24) + '시간';
-  c.innerHTML = '<h3>이어 온 날<small>' + (cur >= best ? '최고 기록이에요' : '최고 ' + len(best)) + '</small></h3>' + all.map(a => '<div class="cmp' + (a.now ? ' me' : '') + '"><span>' + (a.now ? '이번' : fmtMD(a.s) + ' 시작') + '</span>' + hbar([[Math.max(a.d, mx * .01), a.now ? 'ok' : 'mute']], mx) + '<b>' + len(a.d) + '</b></div>').join('');
+  c.innerHTML = '<h3>이어 온 날<small>최고 ' + len(Math.max(best, cur)) + ' · 총 ' + num(freeDays()) + '일</small></h3>' + all.map(a => '<div class="cmp' + (a.now ? ' me' : '') + '"><span>' + (a.now ? '이번' : fmtMD(a.s) + ' 시작') + '</span>' + hbar([[Math.max(a.d, mx * .01), a.now ? 'ok' : 'mute']], mx) + '<b>' + len(a.d) + '</b></div>').join('');
 }
 const BADGES = [
   { id: 'd1', days: 1, name: '첫 하루', t: '1' }, { id: 'd3', days: 3, name: '3일', t: '3' }, { id: 'd7', days: 7, name: '1주', t: '7' }, { id: 'd14', days: 14, name: '2주', t: '14' },
@@ -749,7 +957,7 @@ function renderMe() {
     rowBtn('pledge', 'won', '서약금', ps === 'none' ? '' : won(P.amount) + ' · ' + P.holder, ps === 'none' ? '걸기' : ps === 'active' ? left(P.until - Date.now()) + ' 남음' : ps === 'done' ? '돌려받기' : '어겼어요');
   renderTodos();
   $('#meSet').innerHTML = rowBtn('settings', 'gear', '금연 정보', '하루 ' + S.perDay + '개비 · 한 갑 ' + won(S.price)) + (TOSS ? (alList().length ? rowBtn('alarm', 'bell', '알림', '', alAny() ? '켜짐' : '꺼짐') : '') : rowBtn('notify', 'bell', '알림', '', S.notify.on ? '켜짐' : '꺼짐')) +
-    rowBtn('exportData', 'up', '기록 내보내기') + rowBtn('openImport', 'save', '기록 가져오기') + rowBtn('sources', 'book', '근거');
+    rowBtn('exportData', 'up', '기록 내보내기') + rowBtn('openImport', 'save', '기록 가져오기') + rowBtn('tour', 'flag', '사용법 다시 보기') + rowBtn('sources', 'book', '근거');
   $('#ver').textContent = '버전 ' + APP_VERSION;
 }
 function renderReasons() {
@@ -852,7 +1060,7 @@ async function shareMsg(text) {
 }
 
 /* ---------- 화면 전환 ---------- */
-function renderAll() { if (!S || !S.quitAt) return; renderHome(); renderReward(); renderQuest(); renderLeague(); renderLog(); renderMe(); }
+function renderAll() { if (!S || !S.quitAt) return; renderHome(); renderReward(); renderQuest(); renderLeague(); renderFriends(); renderFriendCard(); renderLog(); renderMe(); }
 function setTab(t, s, keep) {
   if (!TABS.some(x => x[0] === t)) { const o = OLD[t] || ['home']; t = o[0]; s = s || o[1]; }
   if (s) setSub(s);
@@ -861,21 +1069,22 @@ function setTab(t, s, keep) {
   $('#tabs').innerHTML = TABS.map(x => '<button data-act="tab" data-t="' + x[0] + '"' + (x[0] === t ? ' aria-current="page"' : '') + '>' + icon(x[2]) + '<span>' + x[1] + '</span></button>').join('');
   $('#topT').textContent = TABS.find(x => x[0] === t)[1];
   if (t === 'log') renderLog();
-  if (t === 'quest') { chOpen = null; renderQuest(); if (qsub === 'league') lgLoad(); }
+  if (t === 'quest') { chOpen = null; renderQuest(); renderFriends(); subLoad(); }
   tabDot();
   if (!keep) window.scrollTo(0, 0);
 }
+const subLoad = () => { if (tab !== 'quest') return; if (qsub === 'league') lgLoad(); else if (qsub === 'friend') frLoad(); };
 const onScroll = () => $('#topbar').classList.toggle('on', window.scrollY > 56 && !$('#app').hidden);
 window.addEventListener('scroll', onScroll, { passive: true });
 function show() {
   $('#loading').hidden = true;
   const has = !!(S && S.quitAt);
   $('#setup').hidden = has; $('#app').hidden = !has; $('#nav').hidden = !has;
-  if (has) { renderAll(); setTab(tab); checks(); if (S.lg.on && !(tab === 'quest' && qsub === 'league')) lgLoad(); }
-  else { if (!$('#s_quit').value) $('#s_quit').value = toLocalInput(Date.now()); renderSetup(); }
+  if (has) { renderAll(); setTab(tab); checks(); if (S.lg.on && !(tab === 'quest' && qsub === 'league')) lgLoad(); if ((S.fr.on || frInv) && !(tab === 'quest' && qsub === 'friend')) frLoad(); }
+  else { if (!$('#s_quit').value) $('#s_quit').value = toLocalInput(Date.now()); renderSetup(); $('#s_inv').hidden = !frInv; }
 }
 function checks() { questInit(); checkSeen(); checkFood(); checkBadges(); }
-function setSub(s) { if (s === 'league' || s === 'quest') qsub = PLATFORM.league ? s : 'quest'; else sub = s; }
+function setSub(s) { if (s === 'league' || s === 'quest' || s === 'friend') qsub = PLATFORM.league ? s : 'quest'; else sub = s; }
 function renderSetup() {
   const y = Math.max(0, +$('#s_per').value || 0) * Math.max(0, +$('#s_price').value || 0) / 20 * 365;
   $('#s_year').textContent = won(y);
@@ -895,6 +1104,7 @@ function breathe(inh) {
   $('#cue').textContent = inh ? '들이쉬기' : '내쉬기'; brT = setTimeout(() => breathe(!inh), (inh ? 4 : 6) * 1000);
 }
 function startSos() {
+  track('sos_open');
   stopSos(); sosTrig = null; leftS = 180; renderSos(); $('#cd').textContent = '3:00'; openOv('#sos'); requestAnimationFrame(() => breathe(true));
   cdT = setInterval(() => {
     leftS--;
@@ -914,7 +1124,7 @@ function openOv(id) {
   const b = o.querySelector('[data-act=close]'); if (b) b.focus({ preventScroll: true });
 }
 function hideOv(o) {
-  o.hidden = true; if (o.id === 'sos') stopSos(); if (o.id === 'taskSheet') taskClosed();
+  o.hidden = true; if (o.id === 'clearSheet') askReview(); if (reviewDue) setTimeout(sendReview, 900); if (o.id === 'sos') stopSos(); if (o.id === 'taskSheet') taskClosed();
   if (['reasonSheet', 'noteSheet', 'planSheet', 'pledgeSheet', 'notifySheet'].includes(o.id)) renderAll();
   if (!opened().length) document.body.style.overflow = '';
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -930,35 +1140,39 @@ window.addEventListener('popstate', () => {
   if (opened().length) history.pushState({ ov: 1 }, '');
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && tourAt >= 0) return endTour(false);
   if (e.key === 'Escape') { const o = opened().pop(); if (o) closeOv('#' + o.id); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-act=stage]')) { e.preventDefault(); openStage(e.target.dataset.id); }
 });
 $$('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeOv('#' + o.id); }));
 
 function restart() {
-  const e = el(); if (e > 0) S.best = Math.max(S.best || 0, e);
-  // 다시 시작하면 지킨 돈도 0부터라 보상도 1주부터
-  if (S.quitAt && S.quitAt < Date.now()) S.attempts = [...S.attempts, { start: S.quitAt, end: Date.now() }].slice(-50);
-  const L = lad(); L.claimed = {}; L.celebrated = {};
-  S.resets = (S.resets || 0) + 1; S.quitAt = Date.now(); S.seen = 0; S.foodSeen = ''; save(true);
+  const e = el(), L = lad(), keep = Math.round(pot()); if (e > 0) S.best = Math.max(S.best || 0, e);
+  // 지난 도전의 시간과 돈은 총 기록에 남기고, 보상 날짜만 1주부터 다시 세요. 보상으로 쓰지 않은 돈도 그대로 이어져요.
+  if (S.quitAt && S.quitAt < Date.now()) S.attempts = [...S.attempts, { start: S.quitAt, end: Date.now(), perDay: S.perDay, perCig: perCig() }].slice(-200);
+  L.carry = keep; L.claimed = {}; L.celebrated = {};
+  S.resets = (S.resets || 0) + 1; S.quitAt = Date.now(); S.seen = 0; save(true);
   ['#slip', '#settings'].forEach(closeOv);
-  renderAll(); setTab('home'); toast('다시 시작했어요'); syncPush();
+  renderAll(); setTab('home'); window.scrollTo(0, 0); toast('이어서 다시 시작했어요'); syncPush();
 }
 function slip() {
   const st = pledgeState();
   if (st === 'active') { S.pledge.broken = true; save(true); renderMe(); }
   $('#slipPledge').innerHTML = (st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 돌려받지 않아요</p>' : '') + (S.note ? '<p class="slip-note">' + esc(S.note) + '</p>' : '');
+  $('#slipKeep').innerHTML = [[num(freeDays()) + '일', '총 금연'], [won(saved()), '지킨 돈'], [num(checkDays()) + '일', '새싹']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
   openOv('#slip');
   if (S.lg.on) lgSend('slip').catch(() => { });
+  if (S.fr.on) frSend('slip').catch(() => { });
 }
 let wipeArmed = false;
 async function wipe() {
   const t = $('#wipeBtn span');
   if (!wipeArmed) { wipeArmed = true; t.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { wipeArmed = false; t.textContent = '모두 지우기'; }, 4000); return; }
+  if (S.fr.on) { try { await frCall({ action: 'leave', key: S.fr.key, code: S.fr.code }); S.fr.on = false; } catch (e) { toast('모임 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (S.lg.on) { try { await lgSend('leave'); } catch (e) { toast('대회 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (alTok) { try { await alSend(true); } catch (e) { toast('알림 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (S.notify.on) await pushOff(true);
-  S = null; C = []; lgV = null; clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
+  S = null; C = []; lgV = null; frV = null; clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
 }
 
 /* ---------- 백업 ---------- */
@@ -998,7 +1212,7 @@ function pushPayload(sub) {
   const N = S.notify, tt = topTrigger();
   return {
     subscription: sub.toJSON ? sub.toJSON() : sub,
-    quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack,
+    quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: past().cigs, pastWon: Math.round(past().won),
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul',
     openedAt: Date.now(),
     checkedDay: S.checkins[S.checkins.length - 1] || '', todos: reminders(S.tasks, Date.now()),
@@ -1140,7 +1354,7 @@ async function alToggle(id, want) {
   if (want && r !== 'newAgreement' && r !== 'alreadyAgreed') toast(ASK_FAIL[r] || '알림을 켜지 못했어요');
   else {
     S.alarm.on[id] = want; save(true);
-    try { await alSend(); toast(want ? '알림을 켰어요' : '알림을 껐어요'); }
+    try { await alSend(); toast(want ? '알림을 켰어요' : '알림을 껐어요'); if (want) track('alarm_on', { id }); }
     catch (e) { console.warn('alarm', e.message); S.alarm.on[id] = !want; save(true); toast(e.status === 429 ? e.message : '알림 서버에 연결하지 못했어요'); }
   }
   alBusy = false; renderAlarm(); renderAlarmAsk(); renderMe();
@@ -1173,8 +1387,8 @@ async function alTest() {
 
 /* ---------- 이벤트 ---------- */
 const ACTS = {
-  tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, qsub: b => { qsub = b.dataset.t; renderQuest(); if (qsub === 'league') lgLoad(); },
-  dq: b => dqTap(b.dataset.id), quest: b => openQuest(b.dataset.id), qClaim: b => claimQuest(b.dataset.id), qGo: b => questGo(b.dataset.go, b.dataset.id), chap: b => { chOpen = b.dataset.id; renderQuest(); }, goBody: () => setTab('log', 'body'), goCal: () => setTab('log', 'cal'),
+  tab: b => setTab(b.dataset.t), sub: b => { sub = b.dataset.t; renderLog(); }, qsub: b => { qsub = b.dataset.t; renderQuest(); renderFriends(); subLoad(); },
+  dq: b => dqTap(b.dataset.id), quest: b => openQuest(b.dataset.id), qClaim: b => claimQuest(b.dataset.id), qGo: b => questGo(b.dataset.go, b.dataset.id), chap: b => { chOpen = b.dataset.id; renderQuest(); }, goBody: () => setTab('log', 'body'), goCal: () => setTab('log', 'cal'), goFriend: () => setTab('quest', 'friend'),
   sos: startSos, close: b => closeOv(b.dataset.ov), checkin,
   horizon: b => { horizon = b.dataset.t; renderReward(); },
   buys: () => { renderBuys(); openOv('#buySheet'); },
@@ -1183,9 +1397,16 @@ const ACTS = {
   claim: b => claimStep(b.dataset.id), move: openMove, moveSave: saveMove,
   delMove: b => { S.moves.splice(+b.dataset.i, 1); save(true); renderMoves(); renderReward(); },
   benefit: b => openBenefit(b.dataset.id),
-  lgAll: () => { lgAll = !lgAll; renderLeague(); }, lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: openJoin, nick: rollNick, joinGo, leave,
+  lgAll: () => { lgAll = !lgAll; renderLeague(); }, lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: () => openJoin('league'), nick: rollNick, joinGo, leave,
   lgCheck: () => { if (!checkedToday()) checkin(); else lgSend('check').catch(e => toast(e.message)); },
   lgCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); dqAuto('league'); lgSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderLeague(); }); } },
+  sprout: () => { if (!checkedToday() && el() >= 0) checkin(); else openSprout(); }, coins: dropCoins,
+  frNew: () => openJoin('create'), frIn: () => openJoin('friend'), frNo: () => { setInv(''); renderFriends(); }, frRetry: () => { frErr = ''; renderFriends(); frLoad(); }, frInvite, frLeave,
+  frCheck: () => { if (!checkedToday()) checkin(); else frSend('check').catch(e => toast(e.message)); },
+  frCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); PLATFORM.tap(); dqAuto('league'); track('friend_cheer'); frSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderFriends(); }); } },
+  frCopy: async () => { try { await navigator.clipboard.writeText(codeText(S.fr.code)); toast('복사했어요'); } catch (e) { frInvite(); } },
+  frName: b => { frName = b.dataset.id; const x = frV.list.find(y => y.id === frName); $('#nmIn').value = S.fr.names[frName] || ''; $('#nmIn').placeholder = x ? x.name : ''; openOv('#nameSheet'); }, nameSave: frRename,
+  tour: startTour, tourNext: () => tourGo(tourAt + 1), tourSkip: () => endTour(false),
   cvSpan: b => { cvSpan = b.dataset.t; cvSel = -1; renderCrav(); }, cvBar: b => { cvSel = cvSel === +b.dataset.i ? -1 : +b.dataset.i; renderCrav(); }, logMore: () => { logAll = !logAll; renderCrav(); },
   cat: b => { cat = b.dataset.c; renderBody(); }, stage: b => openStage(b.dataset.id),
   calMove: b => { calM = new Date(calM.getFullYear(), calM.getMonth() + +b.dataset.d, 1); renderCal(); },
@@ -1240,13 +1461,16 @@ document.addEventListener('change', e => {
   else if (NPREF[t.id]) { S.notify[NPREF[t.id]] = t.checked; save(true); syncPush(); }
   else if (t.id === 'n_tone') { S.notify.tone = t.value; save(true); renderCheer(); syncPush(); }
 });
+$('#friends').addEventListener('submit', e => { e.preventDefault(); frFind($('#frCode').value); });
+$('#nameForm').addEventListener('submit', e => { e.preventDefault(); frRename(); });
 $('#imFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) importFrom(await f.text()); e.target.value = ''; });
 $('#taskSheet').addEventListener('submit', e => { e.preventDefault(); const t = taskOf(tkId), v = $('#tkStepIn').value.trim(); if (!v || t.steps.length >= 30) return; t.steps.push({ t: v, on: false }); if (!t.rep) t.doneAt = 0; taskSaved(t); renderTask(); $('#tkStepIn').focus({ preventScroll: true }); });
 $('#reasonForm').addEventListener('submit', e => { e.preventDefault(); addReason($('#reasonIn').value.trim()); $('#reasonIn').value = ''; });
 $('#setupForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#s_quit').value).getTime(); if (!q) return;
   const per = Math.max(1, +$('#s_per').value || 10), price = Math.max(0, +$('#s_price').value || 0);
-  S = norm({ quitAt: q, perDay: per, price }); S.pledge.until = q + 182 * DAY; tab = 'home'; save(true); show(); window.scrollTo(0, 0);
+  S = norm({ quitAt: q, perDay: per, price }); S.pledge.until = q + 182 * DAY; S.since = Date.now(); tab = 'home'; save(true); show(); window.scrollTo(0, 0);
+  track('setup_done'); startTour();
 });
 $('#settingsForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#e_quit').value).getTime(); if (q && Math.abs(q - S.quitAt) >= MIN) { S.quitAt = q; S.seen = 0; }
@@ -1264,14 +1488,14 @@ setInterval(() => {
   if (++tick % 30) return;
   if (tab === 'home') renderHome(); else if (tab === 'reward') renderReward(); else if (tab === 'log') renderLog(); else if (tab === 'quest') renderQuest();
   checks();
-  if (lastDay !== todayKey()) { lastDay = todayKey(); if (S.lg.on) lgLoad(); }
+  if (lastDay !== todayKey()) { lastDay = todayKey(); if (S.lg.on) lgLoad(); if (S.fr.on) frLoad(); }
 }, 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S || !S.quitAt) return;
-  cheerCur = ''; renderAll(); checks(); syncOnOpen(); if (S.lg.on || (tab === 'quest' && qsub === 'league')) lgLoad();
+  cheerCur = ''; renderAll(); checks(); syncOnOpen(); if (S.lg.on || (tab === 'quest' && qsub === 'league')) lgLoad(); if (S.fr.on || (tab === 'quest' && qsub === 'friend')) frLoad();
   if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => { });
 });
-window.addEventListener('online', () => { if (ls.get('quit-push-dirty')) syncPush(); if (S && S.lg.on) lgLoad(); });
+window.addEventListener('online', () => { if (ls.get('quit-push-dirty')) syncPush(); if (S && S.lg.on) lgLoad(); if (S && S.fr.on) frLoad(); });
 
 /* ---------- 시작 ---------- */
 async function start() {
@@ -1279,11 +1503,17 @@ async function start() {
   if (TOSS) document.body.classList.add('toss');
   try { const o = JSON.parse(await PLATFORM.load(LK) || 'null'); if (o) { S = o.S && +o.S.quitAt ? norm(o.S) : null; C = Array.isArray(o.C) ? o.C : []; } } catch (e) { }
   if (PLATFORM.alarms) alTok = await PLATFORM.load(AK) || '';
+  // 초대 링크로 들어오면 코드를 저장해 두고 친구 화면에서 보여 줘요. 시트를 바로 띄우지는 않아요.
+  if (PLATFORM.league) {
+    const f = inviteIn(PLATFORM.entry()) || inviteIn(location.href); frInv = f || cleanInv(await PLATFORM.load(VK));
+    if (f) { setInv(f); if (PLATFORM.target === 'web') history.replaceState(null, '', location.pathname); }
+  }
   const want = new URLSearchParams(location.search).get('tab') || location.pathname.split('/').pop();
   const known = TABS.some(t => t[0] === want) || OLD[want];
   // 저장된 'log'는 예전에도 같은 이름이라 그대로, 주소로 들어온 화면이 먼저예요
   if (known) { const o = OLD[want]; tab = o ? o[0] : want; if (o && o[1]) setSub(o[1]); }
   else { const t = ls.get(TK) || 'home'; if (TABS.some(x => x[0] === t)) tab = t; else if (OLD[t]) { tab = OLD[t][0]; if (OLD[t][1]) setSub(OLD[t][1]); } }
+  if (frInv && S && S.fr.code !== frInv) { tab = 'quest'; setSub('friend'); }
   if (PLATFORM.target === 'web' && isIOS() && !isStandalone() && !ls.get(IK)) $('#install').hidden = false;
   show();
   if (want === 'sos' && S) startSos();

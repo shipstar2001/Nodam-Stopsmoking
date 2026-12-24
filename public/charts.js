@@ -10,16 +10,17 @@ export function niceMax(v, min = 1) {
 }
 export const wonShort = n => n >= 1e8 ? +(n / 1e8).toFixed(1) + '억' : n >= 1e4 ? +(n / 1e4).toFixed(1) + '만' : comma(n);
 
-/* 돈: 지금까지는 실선, 앞으로는 점선. 하루에 모이는 돈이 일정해서 직선이에요. */
-export function moneyModel({ start, now, end, saved, money }) {
+/* 돈: 지금까지는 실선, 앞으로는 점선. 지난 도전이 있으면 pts로 꺾은선을 그려요(도전 사이는 평평해요). */
+export function moneyModel({ start, now, end, saved, money, pts = [[start, 0], [now, saved]] }) {
   const span = Math.max(1, end - start), cut = Math.min(1, Math.max(0, (now - start) / span)), max = niceMax(money, 100);
+  const was = t => { const i = pts.findIndex(p => p[0] >= t); if (i < 1) return i < 0 ? saved : pts[0][1]; const [a, v] = pts[i - 1], [b, w] = pts[i]; return b > a ? v + (w - v) * (t - a) / (b - a) : w; };
   // 가로 위치(0~1)에서의 날짜와 금액
-  const at = x => { const f = Math.max(0, Math.min(1, x)); return { t: start + f * span, won: f <= cut ? (cut ? saved * f / cut : 0) : saved + (money - saved) * (f - cut) / (1 - cut), past: f <= cut }; };
-  return { max, cut, y: v => 1 - v / max, at, ys: 1 - saved / max, ye: 1 - money / max };
+  const at = x => { const f = Math.max(0, Math.min(1, x)), t = start + f * span; return { t, won: f <= cut ? (cut ? was(Math.min(t, now)) : 0) : saved + (money - saved) * (f - cut) / (1 - cut), past: f <= cut }; };
+  return { max, cut, y: v => 1 - v / max, at, ys: 1 - saved / max, ye: 1 - money / max, line: pts.map(([t, v]) => [Math.min(1, Math.max(0, (t - start) / span)), 1 - v / max]) };
 }
 export function moneyChart(o, names) {
   const m = moneyModel(o), X = v => (v * 100).toFixed(2), Y = v => (v * 100).toFixed(2), future = m.cut < .995;
-  const past = 'M0 100L' + X(m.cut) + ' ' + Y(m.ys), dot = (x, y, cls) => '<i class="mk' + cls + '" style="left:' + pc(x) + ';top:' + pc(y) + '"></i>';
+  const past = 'M' + m.line.map(([x, y]) => X(x) + ' ' + Y(y)).join('L'), dot = (x, y, cls) => '<i class="mk' + cls + '" style="left:' + pc(x) + ';top:' + pc(y) + '"></i>';
   return '<div class="plot">' + [1, .5].map(k => '<span class="gline" style="top:' + pc(1 - k) + '"><em>' + wonShort(m.max * k) + '</em></span>').join('') + '<span class="gline base"></span>' +
     '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="' + past + 'V100Z"/>' + (future ? '<path class="fu" d="M' + X(m.cut) + ' ' + Y(m.ys) + 'L100 ' + Y(m.ye) + '"/>' : '') + '<path class="ln" d="' + past + '"/></svg>' +
     dot(m.cut, m.ys, '') + (future ? dot(1, m.ye, ' end') : '') + '<i class="hair" hidden></i></div>' +
