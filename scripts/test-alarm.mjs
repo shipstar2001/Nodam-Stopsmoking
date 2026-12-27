@@ -8,7 +8,7 @@ const MIN = 6e4, HOUR = 36e5, DAY = 864e5, CODES = Object.fromEntries(ALARMS.map
 const kst = (d, h, m = 0) => Date.UTC(2026, 11, d, h - 9, m), str = t => new Date(t + 9 * HOUR).toISOString().slice(5, 16).replace('T', ' ');
 const dateOf = t => new Date(t + 9 * HOUR).toISOString().slice(0, 10);
 const text = (id, c) => { const a = ALARMS.find(x => x.id === id); return `[${a.title}] ` + a.body.replace(/\{\{(\w+)\}\}/g, (_, k) => { assert.ok(c[k], id + ' ' + k); return c[k]; }); };
-const all = { risk: true, stage: true, reward: true, record: true };
+const all = { risk: true, stage: true, reward: true, record: true, letter: true, week: true };
 
 // 콘솔 문구 규칙: 제목 7자, 본문 25자(변수는 2자), 본문은 '요.'로 끝남
 for (const a of ALARMS) {
@@ -45,10 +45,22 @@ assert.ok(of('risk').length >= 18 && of('risk').every(x => x.at < q + 24 * DAY) 
 assert.ok(of('record').length >= 8 && of('record').every(x => Math.floor((x.at - q) / DAY) % 2 === 0), '기록한 날에는 보내지 않아요');
 assert.equal(new Set(of('record').map(x => dateOf(x.at))).size, of('record').length);
 
-// 2) 앱을 안 여는 사람: 3일 뒤에는 단계 알림만, 30일 뒤에는 아무것도
+// 1-2) 편지: 열리는 날 아침 한 번, 쓴 날 수와 함께. 매주 앱을 열었어도 월요일 아침 리포트는 한 주에 한 번
+const LT = [7, 14, 30].map(d => ({ open: kst(1 + d, 9), days: d }));
+const A2 = await simulate({ quitAt: q, from: q + MIN, days: 35, state: { riskHour: 13, trig: 'coffee', letters: LT }, user: t => hour(t) === 19 ? { letters: LT.filter(l => l.open > t) } : null });
+const of2 = id => A2.got.filter(x => x.id === id);
+assert.deepEqual(of2('letter').map(x => [str(x.at), x.c.day]), [['12-08 09:00', '7'], ['12-15 09:00', '14'], ['12-31 09:00', '30']]);
+assert.ok(of2('week').length === 5 && of2('week').every(x => new Date(x.at + 9 * HOUR).getUTCDay() === 1 && hour(x.at) >= 9 && hour(x.at) < 11), of2('week').map(x => str(x.at)));
+assert.ok(perDay(A2.got) <= 2); A2.got.forEach((x, i) => i && assert.ok(x.at - A2.got[i - 1].at >= 2 * HOUR));
+// 월요일 아침 일찍 앱을 열었으면 리포트를 이미 봤으니 보내지 않아요
+const A3 = await simulate({ quitAt: q, from: q + MIN, days: 21, state: { on: { week: true } }, user: t => hour(t) === 7 ? {} : null }); assert.equal(A3.got.length, 0);
+// 시작 전에 쓴 편지, 30일 동안 앱을 안 연 사람의 편지도 한 번은 알려요
+const A4 = await simulate({ quitAt: kst(20, 9), from: kst(1, 8), days: 40, state: { on: { letter: true }, letters: LT } }); assert.deepEqual(A4.got.map(x => x.c.day), ['7', '14', '30']);
+
+// 2) 앱을 안 여는 사람: 3일 뒤에는 단계 알림만, 30일 뒤에는 아무것도. 지난주에 열었으면 주간 리포트는 한 번
 const B = await simulate({ quitAt: kst(1, 9), from: kst(1, 9, 5), days: 60, state: { riskHour: 9, trig: 'morning', recordHour: 21 } });
 assert.ok(B.got.filter(x => x.id === 'risk' || x.id === 'record').every(x => x.at < kst(4, 9, 5)));
-assert.deepEqual(B.got.filter(x => x.at > kst(4, 9, 5)).map(x => x.c.day), ['3', '7', '14', '30']);
+assert.deepEqual(B.got.filter(x => x.at > kst(4, 9, 5) && x.id !== 'week').map(x => x.c.day), ['3', '7', '14', '30']); assert.deepEqual(B.got.filter(x => x.id === 'week').map(x => dateOf(x.at)), ['2026-12-07']);
 assert.equal(await B.db.zcard('quit:al:due'), 0);
 
 // 3) 다시 시작하면 1일부터, 켜기 전에 지난 단계와 앱에서 본 보상은 보내지 않음

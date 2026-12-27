@@ -1,6 +1,7 @@
 import { idFor, getSub, putSub, countSubs } from './_lib/store.js';
 import { validSubscription, json, body } from './_lib/push.js';
 import { lastPassed } from './_lib/plan.js';
+import { cleanLetters } from '../public/letters.js';
 import { cleanReminders, markReminders } from '../public/tasks.js';
 
 const MAX_SUBS = 10; // 개인용이라 기기 10대까지만
@@ -51,7 +52,10 @@ export async function POST(request) {
       dailyHour: Number.isInteger(prefs.dailyHour) ? prefs.dailyHour : -1,
       risk: !!prefs.risk,
       riskHour: Number.isInteger(prefs.riskHour) ? prefs.riskHour : null,
+      peak: Number.isInteger(prefs.peak) && prefs.peak >= 0 && prefs.peak < 24 ? prefs.peak : null,
       reward: prefs.reward !== false,
+      letter: prefs.letter !== false,
+      week: prefs.week !== false,
       nudge: prefs.nudge !== false,
       vows: prefs.vows !== false,
       tone: ['mix', 'warm', 'firm', 'fun'].includes(prefs.tone) ? prefs.tone : 'mix',
@@ -67,6 +71,9 @@ export async function POST(request) {
     cheerRecent: prev && Array.isArray(prev.cheerRecent) ? prev.cheerRecent.slice(-40) : [],
     lastCheerCat: prev ? prev.lastCheerCat || '' : '',
     lastReward: prev ? prev.lastReward || null : null,
+    letters: cleanLetters(b.letters),
+    lastLetter: prev ? num(prev.lastLetter) : 0,
+    lastWeek: prev ? prev.lastWeek || '' : '',
     todos,
     // 앱을 연 때까지 지난 할 일 시각은 화면에서 봤으니 다시 알리지 않아요
     lastTodo: markReminders(todos, prev && prev.lastTodo, now),

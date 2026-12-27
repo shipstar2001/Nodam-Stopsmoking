@@ -35,7 +35,7 @@ assert.equal(late[0].title, '금연 14일 달성');
 
 // 5) 하루 마무리 알림: 23시대 한 번, 제목에 아낀 돈, 체크 안 했으면 알려 줌
 const nine = Date.UTC(2026, 11, 12, 14, 10); // 12/12 23:10 KST
-assert.deepEqual(localParts(nine, 'Asia/Seoul'), { date: '2026-12-12', hour: 23 });
+assert.deepEqual(localParts(nine, 'Asia/Seoul'), { date: '2026-12-12', hour: 23, min: 10 });
 const dly = only(plan({ ...sub, lastAt: lastPassed(nine - quitAt), lastOpen: nine }, nine), 'daily')[0];
 assert.match(dly.title, /^비흡연자 2일째 · [\d,]+원 아낌$/);
 assert.match(dly.body, /^오늘 체크 아직이에요/);
@@ -73,6 +73,26 @@ const four = Date.UTC(2026, 11, 12, 7, 20); // 16:20 KST
 const rk = only(plan({ ...sub, lastOpen: four }, four), 'risk')[0];
 assert.match(rk.body, /바로 일어나서 양치/);
 assert.equal(only(plan({ ...sub, lastOpen: four, prefs: { ...sub.prefs, riskHour: null } }, four), 'risk').length, 0);
+
+// 7-2) 자주 흔들린 시각을 알면 15분 전에 한 번
+const pk = { ...sub, prefs: { ...sub.prefs, peak: 20 } }, kst = (d, h, mi = 0) => Date.UTC(2026, 11, d, h - 9, mi);
+assert.equal(only(plan({ ...pk, lastOpen: four }, four), 'risk').length, 0, '예전 구간은 쓰지 않음');
+for (const [h, mi, n] of [[19, 30, 0], [19, 45, 1], [20, 0, 1], [20, 15, 0]]) assert.equal(only(plan({ ...pk, lastOpen: kst(12, 12) }, kst(12, h, mi)), 'risk').length, n, h + ':' + mi);
+assert.match(only(plan({ ...pk, lastOpen: kst(12, 12) }, kst(12, 19, 45)), 'risk')[0].body, /^오후 8시쯤이에요\. 이럴 땐/);
+
+// 7-3) 무반응: 3일 넘게 안 열면 응원과 고비를 멈추고, 30일이면 편지만 남김
+assert.equal(plan({ ...pk, lastOpen: kst(12, 12) }, kst(15, 11, 5)).filter(x => x.tag === 'cheer').length, 1);
+for (const t of [kst(15, 17, 5), kst(15, 19, 45), kst(15, 23, 5)]) assert.equal(plan({ ...pk, lastOpen: kst(12, 12) }, t).filter(x => ['cheer', 'daily', 'risk'].includes(x.tag)).length, 0);
+const far = { ...pk, lastOpen: kst(12, 12), lastAt: 0, letters: [{ open: kst(42, 9), days: 30 }] };
+assert.deepEqual(plan(far, kst(42, 13)).map(x => x.tag), ['letter']);
+
+// 7-4) 편지: 열린 뒤 한 번만, 시작 전에도 / 주간 리포트: 월요일 아침, 이번 주에 안 열었을 때만
+const L = { ...sub, letters: [{ open: kst(20, 9), days: 7 }], lastOpen: kst(19, 20), lastAt: 1e15 };
+assert.equal(only(plan(L, kst(20, 8, 45)), 'letter').length, 0); const l1 = only(plan(L, kst(20, 9)), 'letter')[0]; assert.equal(l1.title, '7일 전에 쓴 편지가 열렸어요');
+assert.equal(only(plan({ ...L, ...l1.patch }, kst(20, 9, 15)), 'letter').length, 0); assert.equal(only(plan({ ...L, prefs: { ...L.prefs, letter: false } }, kst(20, 9)), 'letter').length, 0);
+assert.deepEqual(plan({ ...L, quitAt: kst(25, 9) }, kst(20, 9)).map(x => x.tag), ['letter']);
+const w1 = only(plan(L, kst(21, 9)), 'week')[0]; assert.ok(w1 && w1.url === '/?tab=log'); assert.equal(only(plan({ ...L, ...w1.patch }, kst(21, 9, 15)), 'week').length, 0);
+assert.equal(only(plan({ ...L, lastOpen: kst(21, 7) }, kst(21, 9)), 'week').length, 0); assert.equal(only(plan(L, kst(22, 9)), 'week').length, 0);
 
 // 8) 안부: 이틀 안 열면 낮에만, 이틀 간격, 최대 3번, 다시 열면 초기화
 const opened = Date.UTC(2026, 11, 13, 3, 0); // 12:00 KST

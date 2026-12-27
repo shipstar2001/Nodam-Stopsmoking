@@ -1,6 +1,6 @@
 // 그래프 계산 점검: node scripts/test-charts.mjs
 import assert from 'node:assert/strict';
-import { niceMax, wonShort, moneyModel, moneyChart, cravBins, columns, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from '../public/charts.js';
+import { niceMax, wonShort, moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from '../public/charts.js';
 const DAY = 864e5;
 
 // 눈금
@@ -25,6 +25,9 @@ assert.ok(columns([{ ok: 0, bad: 0, tip: '' }]).includes('class="no"')); assert.
 assert.equal(hbar([[0, 'ok']], 5).includes('<i'), false);
 assert.deepEqual(peaksOf([1, 3, 3]), [1, 2]); assert.deepEqual(peaksOf([0, 0]), []);
 const w = whenCounts(L); assert.equal(w.hour[0], 2); assert.equal(w.hour[5], 2); assert.equal(w.week[2], 2);
+
+// 두 주 비교: 지난주가 없으면(null) 막대를 하나만 그려요
+const P = pairs([{ a: 2, b: 0, label: '월', tip: '' }, { a: null, b: 1, label: '화', tip: '' }]); assert.equal((P.match(/class="pv"/g) || []).length, 1); assert.equal((P.match(/class="ok"/g) || []).length, 1); assert.equal((P.match(/class="no"/g) || []).length, 1); assert.ok(!/NaN/.test(P));
 
 // 여정: 표시한 날에는 그 표시 위에, 날이 늘면 뒤로 가지 않아요
 const M = [1, 3, 14, 30, 100, 365]; M.forEach((d, i) => assert.ok(Math.abs(journeyPos(d, M) - (i + .5) / 6) < 1e-9)); assert.equal(journeyPos(0, M), 0); assert.ok(journeyPos(5000, M) <= 1);

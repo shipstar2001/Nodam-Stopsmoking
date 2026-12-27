@@ -24,7 +24,7 @@ export async function GET(request) {
     let gone = false;
     for (const it of items) {
       try {
-        await send(s.subscription, { tag: it.tag, title: it.title, body: it.body, url: '/' });
+        await send(s.subscription, { tag: it.tag, title: it.title, body: it.body, url: it.url || '/' });
         Object.assign(patch, it.patch);
         sent++;
       } catch (e) {

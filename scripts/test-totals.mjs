@@ -1,7 +1,7 @@
 // 총 기록, 새싹, 저금통 계산 점검: node scripts/test-totals.mjs
 import assert from 'node:assert/strict';
 import { cigsIn, pastOf, moneyPoints } from '../public/totals.js';
-import { GROW, FULL, sproutOf, sproutSvg, coinsOf, stackSvg, STACK, pigSvg, coin } from '../public/widgets.js';
+import { GROW, FULL, sproutOf, sproutSvg, coinsOf, stackSvg, STACK, PIGS, pigOf, pigArt, heapSvg, coin } from '../public/widgets.js';
 import { moneyModel, moneyChart } from '../public/charts.js';
 import { potOf } from '../public/ladder.js';
 import { TOUR } from '../public/tour.js';
@@ -42,12 +42,16 @@ assert.equal(GROW.length, 7); assert.equal(FULL, 600); assert.equal(sproutOf(599
 for (const [u, put, s] of [[142, 118, 31950], [142, 0, 31950], [142, 142, 31950], [10, 50, 2250], [0, 0, 0], [30, undefined, 6750]]) { const c = coinsOf(u, put, s, 225); assert.equal(c.won + c.inside, s); assert.ok(c.n >= 0 && c.won >= 0 && c.inside >= 0); }
 assert.equal(coinsOf(142, 118, 31950, 225).n, 24); assert.equal(coinsOf(142, 0, 31950, 225).inside, 0);
 assert.equal(stackSvg(3).match(/<g /g).length, 3); assert.equal(stackSvg(999).match(/<g /g).length, STACK); assert.ok(!stackSvg(0).includes('<g '));
-assert.ok(pigSvg.startsWith('<svg') && coin.startsWith('<svg'));
+assert.ok(coin.startsWith('<svg'));
+assert.deepEqual([0, 9999, 1e4, 29999, 3e4, 999999, 1e6, 5e6].map(w => pigOf(w).i), [0, 0, 1, 1, 2, 6, 7, 7]);
+assert.deepEqual([pigOf(26550).next, pigOf(26550).left, pigOf(1e6).next, pigOf(1e6).p], ['목도리', 3450, '', 1]);
+PIGS.forEach((p, i) => { const s = pigArt(i, pigOf(p[0]).p); assert.ok(s.startsWith('<svg') && !/NaN|undefined/.test(s), p[1]); });
+assert.equal(heapSvg(0), ''); assert.ok(heapSvg(.01).includes('<ellipse'));
 
 // 다시 시작해도 쓰지 않은 보상 돈이 남아요
 assert.equal(potOf({ ratio: .5, claimed: {}, items: {}, carry: 3000 }, 2000), 4000);
 
 // 사용법이 짚는 곳이 화면에 있어야 해요
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-for (const t of TOUR) { assert.ok(html.includes('id="' + t.at.slice(1) + '"'), t.at); assert.ok(t.t.length <= 20 && t.d.length <= 60, t.t); }
+for (const t of TOUR) { assert.ok(t.at.split(',').some(a => html.includes('id="' + a.trim().slice(1) + '"')), t.at); assert.ok(t.t.length <= 20 && t.d.length <= 60, t.t); }
 console.log('총 기록·새싹·저금통·사용법 점검 통과');

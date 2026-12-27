@@ -43,6 +43,12 @@ export function columns(items, { act = '', sel = -1, hot = null } = {}) {
     items.map((x, i) => { const v = x.ok + (x.bad || 0), T = act ? 'button' : 'div'; return '<' + T + ' class="col' + (i === sel ? ' sel' : '') + (hot && hot.includes(i) ? ' top' : '') + '"' + (act ? ' data-act="' + act + '" data-i="' + i + '" aria-label="' + x.tip + '"' : ' title="' + x.tip + '"') + '><span class="cb">' + (hot && hot.includes(i) ? '<b>' + v + '</b>' : '') + seg(x.bad || 0, 'bad') + seg(x.ok, 'ok') + (v ? '' : '<i class="no"></i>') + '</span></' + T + '>'; }).join('') + '</div>' +
     '<div class="colx' + (hot ? '' : ' ends') + '" style="--n:' + items.length + '">' + items.map(x => '<span>' + (x.label || '') + '</span>').join('') + '</div>';
 }
+// 두 주를 요일마다 나란히. a는 지난주(없으면 null), b는 이번 주
+export function pairs(items) {
+  const max = niceMax(Math.max(...items.map(x => Math.max(x.a || 0, x.b))), 3), bar = (v, c) => '<i class="' + (v ? c : 'no') + '"' + (v ? ' style="height:' + pc(v / max) + '"' : '') + '></i>';
+  return '<div class="cols duo2" style="--n:' + items.length + '"><span class="gline"><em>' + max + '번</em></span>' + items.map(x => '<div class="col" title="' + x.tip + '" role="img" aria-label="' + x.tip + '"><span class="cb">' + (x.a === null ? '' : bar(x.a, 'pv')) + bar(x.b, 'ok') + '</span></div>').join('') + '</div>' +
+    '<div class="colx" style="--n:' + items.length + '">' + items.map(x => '<span>' + x.label + '</span>').join('') + '</div>';
+}
 // 가로 막대 하나. parts: [[값, 클래스]], max가 전체 길이
 export const hbar = (parts, max) => '<div class="hbar">' + parts.map(([v, c]) => v > 0 ? '<i class="' + c + '" style="width:' + pc(v / max) + '"></i>' : '').join('') + '</div>';
 

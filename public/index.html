@@ -46,21 +46,28 @@
     <!-- 오늘 -->
     <div class="view" data-view="home">
       <div class="lt"><p id="today"></p><h1>오늘</h1></div>
+      <section class="card garden" id="garden">
+        <div class="sky" id="sky">
+          <div id="back"></div>
+          <div class="g-top"><p><b id="hBig"></b><span id="hSub"></span></p><div class="g-goal" id="hGoal" role="img"></div></div>
+          <button class="g-plant" id="plant" data-act="sprout" aria-label="새싹"></button>
+          <button class="g-pig" id="pigBox" data-act="coins" aria-label="저금통"></button>
+          <div class="fx" id="fx" aria-hidden="true"></div>
+        </div>
+        <div class="duo"><div class="wg" id="sproutCard"></div><div class="wg" id="pigCard"></div></div>
+      </section>
+      <button class="sos-btn" id="sosBtn" data-act="sos">지금 피우고 싶어요</button>
+      <section class="card mail-card" id="letterCard" hidden></section>
+      <button class="card week-card" id="weekCard" data-act="goWeek" hidden></button>
+      <button class="card claim" id="claimCard" data-act="tab" data-t="reward" hidden></button>
+      <section class="group day" id="dayCard"></section>
       <section class="card hero">
-        <div class="hring" id="heroRing"></div>
         <button class="week" id="week" data-act="goCal"></button>
         <div class="stats" id="stats"></div>
       </section>
-      <div class="duo"><button class="card wg" id="sproutCard" data-act="sprout"></button><button class="card wg" id="pigCard" data-act="coins"></button></div>
-      <button class="card claim" id="claimCard" data-act="tab" data-t="reward" hidden></button>
-      <section class="group day" id="dayCard"></section>
-      <button class="sos-btn" id="sosBtn" data-act="sos">지금 피우고 싶어요</button>
       <section class="group todo-card" id="todoCard" hidden></section>
       <section class="card nav-card ask" id="alarmAsk" hidden></section>
-      <button class="card nav-card" id="nextReward" data-act="tab" data-t="reward"></button>
-      <button class="card nav-card" id="leagueCard" data-act="tab" data-t="league" hidden></button>
-      <button class="card nav-card" id="friendCard" data-act="goFriend" hidden></button>
-      <button class="card nav-card" id="bodyCard" data-act="goBody"></button>
+      <section class="group hlist" id="homeList"></section>
       <section class="card cheer" id="vowCard" hidden></section>
     </div>
 
@@ -88,7 +95,7 @@
     <!-- 퀘스트 -->
     <div class="view" data-view="quest" hidden>
       <div class="lt"><h1>퀘스트</h1></div>
-      <div class="segm" id="qSeg" role="tablist" aria-label="퀘스트와 대회"></div>
+      <div class="segm" id="qSeg" role="tablist" aria-label="퀘스트와 친구"></div>
       <div class="stack" data-qsub="quest">
         <section class="card lv" id="lvCard"></section>
         <div class="stack" id="chapters"></div>
@@ -101,6 +108,7 @@
     <div class="view" data-view="log" hidden>
       <div class="lt"><h1>기록</h1></div>
       <div class="segm" id="logSeg" role="tablist" aria-label="기록 종류"></div>
+      <div class="stack" data-sub="week" id="weekBox" hidden></div>
       <div class="stack" data-sub="body">
         <section class="card" id="nowCard"></section>
         <div class="chips scroll" id="catSeg" role="tablist" aria-label="분류"></div>
@@ -242,10 +250,48 @@
 
 <div class="ov" id="sproutSheet" hidden role="dialog" aria-modal="true" aria-labelledby="sgT"><div class="ov-in center">
   <div class="ov-top"><span></span><b>새싹</b><button class="done" data-act="close" data-ov="#sproutSheet">완료</button></div>
-  <div class="sg-art" id="sgArt"></div>
+  <div class="sg-art sky-day" id="sgArt"></div>
   <h2 class="big-t" id="sgT"></h2><p class="cap" id="sgSub"></p>
   <div id="sgNext"></div>
   <ol class="sg-all" id="sgAll"></ol>
+</div></div>
+
+<div class="ov" id="pigSheet" hidden role="dialog" aria-modal="true" aria-labelledby="pgT"><div class="ov-in center">
+  <div class="ov-top"><span></span><b>저금통</b><button class="done" data-act="close" data-ov="#pigSheet">완료</button></div>
+  <div class="sg-art sky-day" id="pgArt"></div>
+  <h2 class="big-t" id="pgT"></h2><p class="cap" id="pgSub"></p>
+  <div id="pgNext" class="sg-next"></div>
+  <ol class="sg-all pg-all" id="pgAll"></ol>
+  <button class="btn wide tinted" data-act="pigBuys">이 돈으로 살 수 있는 것</button>
+</div></div>
+
+<div class="ov" id="upSheet" hidden role="dialog" aria-modal="true" aria-labelledby="upT"><div class="ov-in center up">
+  <div class="sg-art sky-day" id="upArt"></div>
+  <h2 class="big-t" id="upT"></h2><p class="cap" id="upSub"></p>
+  <button class="btn pri wide big" data-act="close" data-ov="#upSheet">좋아요</button>
+</div></div>
+
+<div class="ov" id="letterSheet" hidden role="dialog" aria-modal="true" aria-labelledby="ltT"><div class="ov-in">
+  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#letterSheet">취소</button><b id="ltT">미래의 나에게</b><button class="done" data-act="letterSeal" id="ltGo">봉하기</button></div>
+  <div class="segm" id="ltDays" role="tablist" aria-label="열리는 날"></div>
+  <div class="paper"><p class="pp-d" id="ltDate"></p><textarea id="ltText" rows="8" maxlength="500" aria-label="편지"></textarea></div>
+  <div class="chips scroll" id="ltStart"></div>
+  <div class="group in" id="ltAlarm" hidden></div>
+  <p class="note">이 휴대폰에만 저장되고, 열리는 날까지는 나도 볼 수 없어요.</p>
+</div></div>
+
+<div class="ov" id="mailSheet" hidden role="dialog" aria-modal="true" aria-labelledby="mlT"><div class="ov-in">
+  <div class="ov-top"><span></span><b id="mlT"></b><button class="done" data-act="close" data-ov="#mailSheet">완료</button></div>
+  <div class="mail-open" id="mlArt" aria-hidden="true"></div>
+  <div class="paper read"><p class="pp-d" id="mlDate"></p><p class="pp-t" id="mlText"></p></div>
+  <div class="stats keep" id="mlSince"></div>
+  <button class="btn pri wide big" data-act="letterReply" id="mlReply">다음 편지 쓰기</button>
+</div></div>
+
+<div class="ov" id="boxSheet" hidden role="dialog" aria-modal="true" aria-labelledby="bxT"><div class="ov-in">
+  <div class="ov-top"><span></span><b id="bxT">편지함</b><button class="done" data-act="close" data-ov="#boxSheet">완료</button></div>
+  <div id="bxBody"></div>
+  <button class="btn pri wide big" data-act="letterNew" id="bxNew">편지 쓰기</button>
 </div></div>
 
 <div class="ov" id="reasonSheet" hidden role="dialog" aria-modal="true" aria-labelledby="reT"><div class="ov-in">
@@ -299,6 +345,8 @@
       <label class="row"><span class="rt">응원<small>오전 11시 · 오후 5시 · 밤 11시</small></span><input type="checkbox" class="sw" id="n_cheer"></label>
       <label class="row"><span class="rt">흔들리는 시간<small id="n_riskInfo"></small></span><input type="checkbox" class="sw" id="n_risk"></label>
       <label class="row"><span class="rt">보상 절반·받을 때</span><input type="checkbox" class="sw" id="n_reward"></label>
+      <label class="row"><span class="rt">편지<small>열리는 날 오전 9시</small></span><input type="checkbox" class="sw" id="n_letter"></label>
+      <label class="row"><span class="rt">주간 리포트<small>월요일 오전 9시</small></span><input type="checkbox" class="sw" id="n_week"></label>
       <label class="row"><span class="rt">안부<small>이틀 넘게 안 열었을 때</small></span><input type="checkbox" class="sw" id="n_nudge"></label>
       <label class="row"><span class="rt">내 다짐 넣기<small>이유·남긴 말·보상·서약이 알림 서버에 저장돼요</small></span><input type="checkbox" class="sw" id="n_vows"></label>
       <label class="row"><span>말투</span><select id="n_tone" class="mini"><option value="mix">섞어서</option><option value="warm">다정하게</option><option value="firm">단호하게</option><option value="fun">가볍게</option></select></label>
@@ -315,7 +363,8 @@
 <div class="ov" id="alarmSheet" hidden role="dialog" aria-modal="true" aria-labelledby="alT"><div class="ov-in">
   <div class="ov-top"><span></span><b id="alT">알림</b><button class="done" data-act="close" data-ov="#alarmSheet">완료</button></div>
   <div class="group in" id="alRows"></div>
-  <p class="note" id="alNote">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름<span id="alNoteTodo">, 알림을 켠 할 일</span>이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
+  <p class="note" id="alRule"></p>
+  <p class="note" id="alNote">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름<span id="alNoteTodo">, 알림을 켠 할 일</span><span id="alNoteLetter">, 편지가 열리는 날짜</span>이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
   <button class="btn wide tinted" id="alTest" data-act="alTest" hidden>시험 알림 보내기</button>
 </div></div>
 
