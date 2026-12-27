@@ -11,13 +11,13 @@ import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks,
 import { moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from './charts.js';
 import { pastOf, moneyPoints } from './totals.js';
 import { GROW, sproutOf, sproutSvg, coinsOf, coin, stackSvg, STACK, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
-import { backdrop, can, drop, guestOf, guestSvg, skyOf, spark, sunAt } from './garden.js';
+import { backdrop, can, drop, guestOf, guestSvg, paintSky, spark } from './garden.js';
 import { LETTER_DAYS, STARTS, arrived, daysLeft, freeDays as freeLetters, letterOf, letterTimes, normLetters, openAt as letterOpenAt, readOnes, waiting } from './letters.js';
 import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -148,17 +148,16 @@ const GOALS = [[1, '첫 하루'], [3, '3일'], [7, '1주'], [14, '2주'], [30, '
 function goalOf(d) { const g = GOALS.find(x => d < x[0]); if (g) return g; const y = Math.floor(d / 365) + 1; return [y * 365, y + '년']; }
 // 내용이 바뀐 때만 다시 그려요. 움직이는 그림이 30초마다 처음으로 돌아가지 않게요.
 const put = (id, h) => { const o = $(id); if (o.__h !== h) { o.__h = h; o.innerHTML = h; } return o; };
-const RC = 2 * Math.PI * 22;
+const RC = 2 * Math.PI * 41;
 function renderClock() {
   const e = el(), p = parts(e), d = Math.max(0, e) / DAY, g = goalOf(d);
   put('#hBig', p.d ? num(p.d) + '<em>일</em>' : p.h ? p.h + '<em>시간</em>' : p.m + '<em>분</em>');
   put('#hSub', e < 0 ? '뒤에 시작해요' : p.d ? pad(p.h) + ':' + pad(p.m) + ':' + pad(p.s) : p.h ? p.m + '분 ' + pad(p.s) + '초' : pad(p.s) + '초');
-  const lt = left(g[0] * DAY - Math.max(0, e)).replace(/시간 \d+분/, '시간'), o = put('#hGoal', '<svg viewBox="0 0 54 54" aria-hidden="true"><circle class="trk" cx="27" cy="27" r="22"/><circle class="val" cx="27" cy="27" r="22" transform="rotate(-90 27 27)" stroke-dasharray="' + (e < 0 ? 0 : Math.max(.01, d / g[0]) * RC).toFixed(1) + ' ' + RC.toFixed(1) + '"/></svg><b>' + g[1] + '</b><span>' + lt + ' 남음</span>');
+  const lt = left(g[0] * DAY - Math.max(0, e)).replace(/시간 \d+분/, '시간'), v = e < 0 ? 0 : Math.max(.012, d / g[0]) * RC;
+  const o = put('#hGoal', '<svg viewBox="0 0 96 96" aria-hidden="true"><circle class="trk" cx="48" cy="48" r="41"/><circle class="val" cx="48" cy="48" r="41" transform="rotate(-90 48 48)" stroke-dasharray="' + v.toFixed(1) + ' ' + RC.toFixed(1) + '"/></svg><span>' + g[1] + '까지</span><b>' + lt.replace(/[^\d,]+/g, '<i>$&</i>') + '</b>');
   o.setAttribute('aria-label', g[1] + '까지 ' + lt + ' 남음');
 }
-function renderSky() {
-  const n = new Date(), sky = skyOf(n.getHours()); $('#sky').className = 'sky sky-' + sky; put('#back', backdrop(sky, sunAt(n.getHours(), Math.floor(n.getMinutes() / 10) * 10)));
-}
+function renderSky() { put('#back', backdrop()); paintSky($('#sky'), new Date(), $('#hBig')); }
 function renderHome() {
   const now = new Date();
   $('#today').textContent = fmtDay(now.getTime()) + ' ' + WD[now.getDay()] + '요일';

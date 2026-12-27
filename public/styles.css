@@ -94,18 +94,17 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 
 /* 오늘: 정원 */
 .garden{padding:0;overflow:hidden}
-.sky{position:relative;height:clamp(292px,84vw,340px);overflow:hidden;color:var(--st);--st:#0c3a33;--h1:#9ad9a0;--h2:#6cc486;--cl:#fff;--g:#0a7a4f}
-.sky-dawn{background:linear-gradient(#ffcfb8,#ffe9d2 55%,#fff3dc)}.sky-day{background:linear-gradient(#8fd0f5,#c9eafb 58%,#e9f8f3)}.sky-dusk{background:linear-gradient(#b9a4e6,#ffbfa6 52%,#ffe0b8)}.sky-night{background:linear-gradient(#16224a,#2c4478 60%,#4a689a)}
-.sky-dusk{--h1:#86bd8f;--h2:#5aa676}.sky-night{--st:#fff;--h1:#3b7a6b;--h2:#2b6355;--cl:#8fa6d3;--g:#1fa36f}
-.bgd{position:absolute;inset:0;width:100%;height:100%}.h1{fill:var(--h1)}.h2{fill:var(--h2)}.sun{fill:#ffd257}.halo{fill:#ffd257;opacity:.32;transform-box:fill-box;transform-origin:center;animation:halo 4s ease-in-out infinite alternate}.moon{fill:#fff3c9}
-.cl{fill:var(--cl);opacity:.82}.cl.a{animation:drift 26s ease-in-out infinite alternate}.cl.b{animation:drift 34s ease-in-out infinite alternate-reverse}.sky-night .cl{opacity:.35}
-.stars circle{fill:#fff;animation:twinkle 3.6s ease-in-out infinite alternate}
+.sky{position:relative;height:clamp(292px,84vw,340px);overflow:hidden;color:var(--st);background:linear-gradient(var(--s1),var(--s2) 55%,var(--s3) 88%);--st:#06251f;--s1:#86caf3;--s2:#c4e8f9;--s3:#f6f6e6;--h1:#9ad9a0;--h2:#6cc486;--cl:#fff;--co:.85;--so:0;--sun:#ffd84f;--g:#0a7a4f}
+.sky-day{background:linear-gradient(#8fd0f5,#c9eafb 58%,#e9f8f3);--h1:#9ad9a0;--h2:#6cc486}
+.bgd{position:absolute;inset:0;width:100%;height:100%}.h1{fill:var(--h1)}.h2{fill:var(--h2)}.sun{fill:var(--sun)}.halo{fill:var(--sun);opacity:.34;transform-box:fill-box;transform-origin:center;animation:halo 4s ease-in-out infinite alternate}.moon{fill:#fff3c9}.glow{fill:#fff3c9;opacity:.1}
+.cl{fill:var(--cl);opacity:var(--co)}.cl.a{animation:drift 26s ease-in-out infinite alternate}.cl.b{animation:drift 34s ease-in-out infinite alternate-reverse}
+.stars{opacity:var(--so)}.stars circle{fill:#fff;animation:twinkle 3.6s ease-in-out infinite alternate}
 @keyframes halo{to{transform:scale(1.18);opacity:.2}}@keyframes drift{from{transform:translateX(-14px)}to{transform:translateX(34px)}}@keyframes twinkle{from{opacity:.95}to{opacity:.25}}
 .g-top{position:absolute;inset:14px 16px auto 18px;display:flex;justify-content:space-between;align-items:flex-start;z-index:2;pointer-events:none}
 .g-top p{display:grid}.g-top p b{font-family:var(--num);font-size:56px;font-weight:700;letter-spacing:-.045em;line-height:.98;font-variant-numeric:tabular-nums}.g-top p b em{font:700 24px/1 -apple-system,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,sans-serif;letter-spacing:-.02em;margin-left:2px}
-.g-top p span{font-size:15px;font-weight:600;opacity:.78;margin-top:5px;font-variant-numeric:tabular-nums}
-.g-goal{position:relative;display:grid;justify-items:center;width:64px}.g-goal svg{width:58px;height:58px;display:block}.g-goal circle{fill:none;stroke-width:6}.g-goal .trk{stroke:currentColor;opacity:.16}.g-goal .val{color:inherit;stroke:currentColor;stroke-linecap:round}
-.g-goal b{position:absolute;top:0;height:58px;display:grid;place-items:center;font-size:12.5px;font-weight:700;letter-spacing:-.03em}.g-goal span{font-size:12px;font-weight:600;opacity:.78;margin-top:3px;white-space:nowrap}
+.g-top p span{font-size:15px;font-weight:600;opacity:.92;margin-top:5px;font-variant-numeric:tabular-nums}
+.g-goal{position:relative;width:96px;height:96px;margin:-2px -4px 0 0;border-radius:50%;background:#fff;color:#0c3a33;box-shadow:0 4px 16px rgba(6,37,31,.22);display:grid;align-content:center;justify-items:center}.g-goal svg{position:absolute;inset:0;width:100%;height:100%}.g-goal circle{fill:none;stroke-width:9}.g-goal .trk{stroke:#dcebe3}.g-goal .val{stroke:#0a8a58;stroke-linecap:round;animation:fill 1s cubic-bezier(.3,.8,.3,1)}@keyframes fill{from{stroke-dasharray:0 258}}
+.g-goal b{position:relative;font-family:var(--num);font-size:27px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}.g-goal b i{font:700 14px/1 -apple-system,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,sans-serif;letter-spacing:-.03em;margin-left:1px}.g-goal span{position:relative;font-size:11.5px;font-weight:600;letter-spacing:-.04em;color:#4d6a62;margin-bottom:4px;white-space:nowrap}
 .g-plant,.g-pig{position:absolute;-webkit-tap-highlight-color:transparent}
 .g-plant{left:1%;bottom:0;width:54%;max-width:210px}.g-plant .sprout{width:100%;height:auto}
 .g-pig{right:3%;bottom:14px;width:44%;max-width:172px;display:flex;align-items:flex-end}.g-pig .pig{width:80%;height:auto;margin-left:-3%}.g-pig .stack-c{width:23%;height:auto;margin-bottom:0}
