@@ -41,16 +41,19 @@ export function skyAt(d, high = 160) {
 }
 const cloud = (x, y, s, c) => '<g class="cl ' + c + '"><path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M14 30a12 12 0 0 1 1-24 17 17 0 0 1 32-2 13 13 0 0 1 17 13 7 7 0 0 1-2 13Z"/></g>';
 const STARS = [[24, 96, 1.2], [58, 128, 1], [96, 88, 1.5], [128, 118, 1], [172, 96, 1.1], [214, 132, 1.3], [262, 104, 1], [302, 130, 1.5], [336, 100, 1.1], [286, 84, .9]];
-export const backdrop = () => '<svg class="bgd" viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+// 초원의 풀포기와 들꽃: [가로, 세로, 크기]
+const TUFTS = [[34, 268, .8], [150, 262, .7], [214, 270, .8], [326, 262, .8], [24, 312, 1], [176, 306, 1], [262, 292, .9], [344, 304, 1], [84, 344, 1.1], [150, 336, 1.1], [218, 338, 1.1], [300, 344, 1.1]], DAISY = [[196, 288], [240, 312], [312, 286], [338, 330], [128, 318], [16, 336], [270, 336], [58, 330]];
+export const backdrop = () => '<svg class="bgd" viewBox="0 0 360 350" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
   '<g class="stars">' + STARS.map(([x, y, r], i) => '<circle cx="' + x + '" cy="' + y + '" r="' + +(r * 1.35).toFixed(2) + '" style="animation-delay:-' + (i * .7).toFixed(1) + 's"/>').join('') + '</g>' +
   '<g class="g-sun"><circle class="halo" r="33"/><circle class="sun" r="19"/></g>' +
   '<g class="g-moon"><circle class="glow" r="36"/><circle class="glow" r="26"/><path class="moon" transform="scale(1.3)" d="M8 -15A16 16 0 1 0 15 8 13 13 0 0 1 8 -15Z"/></g>' +
   cloud(30, 92, .8, 'a') + cloud(232, 118, .62, 'b') +
-  '<path class="h1" d="M0 226C56 196 118 200 176 216S300 232 360 202V300H0Z"/><path class="h2" d="M0 256C70 236 140 238 204 248S318 252 360 240V300H0Z"/></svg>';
+  '<path class="h1" d="M0 226C56 196 118 200 176 216S300 232 360 202V350H0Z"/><path class="h2" d="M0 256C70 236 140 238 204 248S318 252 360 240V350H0Z"/><g class="turf">' + TUFTS.map(([x, y, z]) => '<path transform="translate(' + x + ' ' + y + ') scale(' + z + ')" d="M-5 0Q-5-5-8-8M-1.500 0Q-1-7-2-11M2 0Q3-5 6-8"/>').join('') + '</g>' +
+  DAISY.map(([x, y]) => '<g class="daisy" transform="translate(' + x + ' ' + y + ')"><circle cx="-2.200" r="1.900"/><circle cx="2.200" r="1.900"/><circle cy="-2.200" r="1.900"/><circle cy="2.200" r="1.900"/><circle r="1.500" class="eye0"/></g>').join('') + '</svg>';
 // 그림은 그대로 두고 색과 해·달의 자리만 바꿔요. 구름과 별의 움직임이 끊기지 않아요.
 // text는 날짜 숫자예요. 숫자가 길어 가운데까지 오면 해와 달이 그 아래로 지나가요.
 export function paintSky(o, d, text) {
-  const A = o.getBoundingClientRect(), z = Math.max(A.width / 360, A.height / 300) || 1, end = text ? (text.getBoundingClientRect().right - A.left - A.width / 2) / z + 180 : 0;
+  const A = o.getBoundingClientRect(), z = Math.max(A.width / 360, A.height / 350) || 1, end = text ? (text.getBoundingClientRect().right - A.left - A.width / 2) / z + 180 : 0;
   const k = skyAt(d, end > 128 ? 104 : 160), V = { '--s1': k.top, '--s2': k.mid, '--s3': k.low, '--h1': k.h1, '--h2': k.h2, '--cl': k.cloud, '--co': k.cloudO, '--so': k.stars, '--st': k.ink, '--g': k.stem, '--sun': k.sun ? mix('#ffd84f', '#ff9f4a', k.sun.low) : '#ffd84f' };
   for (const n in V) o.style.setProperty(n, V[n]);
   for (const [c, a] of [['.g-sun', k.sun], ['.g-moon', k.moon]]) { const g = o.querySelector(c); g.style.display = a ? '' : 'none'; if (a) g.setAttribute('transform', 'translate(' + a.x + ' ' + a.y + ')'); }

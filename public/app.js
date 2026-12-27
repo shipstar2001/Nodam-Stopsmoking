@@ -10,14 +10,14 @@ import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from './charts.js';
 import { pastOf, moneyPoints } from './totals.js';
-import { GROW, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, pieces, pileSvg, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
+import { GROW, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, layCash, pieces, SLOTS, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
 import { backdrop, can, drop, guestOf, guestSvg, paintSky, spark } from './garden.js';
 import { LETTER_DAYS, STARTS, arrived, daysLeft, freeDays as freeLetters, letterOf, letterTimes, normLetters, openAt as letterOpenAt, readOnes, waiting } from './letters.js';
 import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.5.2';
+const APP_VERSION = '2.6.0';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -58,7 +58,7 @@ const norm = d => {
   o.note = typeof o.note === 'string' ? o.note.slice(0, 120) : '';
   o.rewardsDone = Array.isArray(o.rewardsDone) ? o.rewardsDone.slice(-50) : [];
   o.reasons = Array.isArray(o.reasons) ? o.reasons.map(String).slice(0, 10) : [];
-  o.checkins = Array.isArray(o.checkins) ? o.checkins.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(-1000) : [];
+  o.checkins = Array.isArray(o.checkins) ? o.checkins.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(-3000) : [];
   o.attempts = Array.isArray(o.attempts) ? o.attempts.filter(a => a && +a.start && +a.end).slice(-200) : [];
   if (!Array.isArray(o.badgesSeen)) o.badgesSeen = null;
   o.moves = Array.isArray(o.moves) ? o.moves.filter(m => m && +m.at && +m.amount > 0).map(m => ({ at: +m.at, amount: Math.round(+m.amount) })).slice(-200) : [];
@@ -66,7 +66,7 @@ const norm = d => {
   if (!Array.isArray(o.lg.wins)) o.lg.wins = [];
   o.fr = Object.assign(blank().fr, o.fr || {});
   if (!o.fr.names || typeof o.fr.names !== 'object') o.fr.names = {};
-  o.pig = Math.max(0, Math.floor(+o.pig || 0)); o.sent = o.sent && typeof o.sent === 'object' ? o.sent : {};
+  o.pig = Math.max(0, +(+o.pig || 0).toFixed(4)) || 0; o.picked = !!o.picked; o.sent = o.sent && typeof o.sent === 'object' ? o.sent : {};
   o.quest = normQuest(o.quest); o.letters = normLetters(o.letters);
   o.alarm = Object.assign(blank().alarm, o.alarm || {});
   o.alarm.on = Object.assign(blank().alarm.on, o.alarm.on || {});
@@ -192,7 +192,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function renderSprout() {
   if (growing) return;
   const g = sproutOf(checkDays()), on = checkedToday(), before = el() < 0;
-  put('#plant', sproutSvg(g.n) + (on || before ? '' : '<span class="bub">' + drop + '</span>') + (on ? '<span class="guest ' + guestToday() + '">' + guestSvg(guestToday()) + '</span>' : ''));
+  put('#plant', sproutSvg(g.n) + (on || before ? '' : '<span class="bub" style="top:' + ([44, 24][g.i] || 2) + '%">' + drop + '</span>') + (on ? '<span class="guest ' + guestToday() + '">' + guestSvg(guestToday()) + '</span>' : ''));
   put('#sproutCard', '<b>' + g.name + '</b><small>' + (g.next ? g.next + '까지 ' + g.left + '일' : '체크한 날 ' + num(g.n) + '일') + '</small>' + wgBar('sgBar', g.p) + '<button class="wg-go' + (on || before ? ' off' : '') + '" data-act="sprout">' + (on ? CHECK + '체크했어요' : before ? '시작 전' : '오늘 체크') + '</button>');
 }
 const guestToday = () => guestOf(Math.floor(new Date(todayKey() + 'T12:00').getTime() / DAY));
@@ -205,14 +205,68 @@ function openSprout() {
   $('#sgAll').innerHTML = growRow(GROW, g.i, x => sproutSvg(x[0]), x => x[0] ? x[0] + '일' : '시작');
   openOv('#sproutSheet');
 }
-// 저금통: 안 피운 담배만큼의 담뱃값이 지폐와 동전으로 쌓여요. 누르면 하나씩 저금통으로 들어가요
+// 저금통: 안 피운 담배만큼의 담뱃값이 초원 바닥에 지폐와 동전으로 떨어져 있어요. 누르면 돼지 저금통으로 들어가요.
+// S.pig는 넣은 개비 수예요. 돈을 하나씩 넣으므로 소수일 수 있어요.
 const coins = () => coinsOf(unsmoked(), S.pig, saved(), perCig());
+let laid = null, flying = 0;
 function renderPig() {
-  if (pigBusy) return; if (S.pig > unsmoked()) S.pig = unsmoked(); // 시작 시각이나 흡연량을 고쳐 줄었을 때
+  if (pigBusy || flying) return; if (S.pig > unsmoked()) S.pig = unsmoked(); // 시작 시각이나 흡연량을 고쳐 줄었을 때
   const c = coins(), g = pigOf(c.inside), e = el(), rest = S.perDay ? (curCigs() + 1) / S.perDay * DAY - e : 0;
-  const key = [g.i, Math.round(g.p * 6), c.inside > 0, Math.round(c.won)].join(), o = $('#pigBox');
-  if (o.__k !== key) { o.__k = key; o.innerHTML = pileSvg(pieces(c.won)) + pigArt(g.i, g.p) + (c.won ? '<span class="bub c"><b>' + won(c.won) + '</b></span>' : ''); o.setAttribute('aria-label', c.won ? '저금통에 ' + won(c.won) + ' 넣기' : '저금통'); }
+  put('#pigArt', pigArt(g.i, g.p).replace(/pg\d+/g, 'pgHome')); renderGround(c.won); if (!pigAt.on) putPig(0);
   put('#pigCard', '<b id="pigWon">' + esc(won(c.inside)) + '</b><small>' + (g.next ? g.next + '까지 ' + won(g.left) : '안 쓴 담뱃값') + '</small>' + wgBar('pgBar', g.p) + '<button class="wg-go coin' + (c.won ? '' : ' off') + '" data-act="coins">' + (c.won ? won(c.won) + ' 넣기' : perCig() ? left(rest).replace(/시간 .*/, '시간') + ' 뒤 +' + won(perCig()) : '저금통 보기') + '</button>');
+}
+function renderGround(w) {
+  const first = !laid, old = laid || []; laid = layCash(old, pieces(w)); const box = $('#ground'), H = $('#sky').clientHeight;
+  for (const o of [...box.children]) if (!laid.includes(o.__c)) o.remove();
+  for (const x of laid) {
+    if ([...box.children].some(o => o.__c === x)) continue;
+    const [i, [l, t, deg]] = [x.i, SLOTS[x.slot]], [, bill, name, , , , d] = CASH[i], o = document.createElement('button'); o.__c = x; o.className = 'g-cash' + (first ? '' : ' new'); o.dataset.act = 'pick';
+    o.style.cssText = 'left:' + l + '%;top:' + t + '%;z-index:' + Math.round(H * t / 100) + ';--r:' + deg + 'deg'; o.setAttribute('aria-label', name + (bill ? ' 지폐' : ' 동전') + ' 줍기');
+    o.innerHTML = '<i style="width:' + (bill ? 54 : Math.round(d * 1.12)) + 'px">' + cashSvg(i) + '</i>'; box.append(o);
+  }
+  // 처음 한 번만, 누르면 된다고 알려 줘요
+  const h = box.querySelector('.hint'), at = [...box.children].find(o => o.__c.slot === 0); if (S.picked || !at) { if (h) h.remove(); } else if (!h) at.insertAdjacentHTML('beforeend', '<span class="hint">눌러서 주워요</span>');
+}
+/* 돼지는 초원을 천천히 돌아다녀요. 자리는 그림 크기 가운데 발끝의 비율이에요. */
+const pigAt = { x: .74, y: .9, on: false, next: 0, hold: 0 };
+const depth = y => .84 + (y - .78) * 1.15; // 앞쪽에 있을수록 크게
+function putPig(ms) {
+  const o = $('#pigBox'), A = $('#sky'), W = A.clientWidth, H = A.clientHeight, w = o.offsetWidth, h = o.offsetHeight; if (!W || !h) return;
+  $('#plant').style.zIndex = Math.round(H * .845);
+  o.style.transition = ms ? 'transform ' + ms + 'ms linear' : 'none';
+  o.style.transform = 'translate(' + (pigAt.x * W - w / 2).toFixed(1) + 'px,' + (pigAt.y * H - h).toFixed(1) + 'px) scale(' + depth(pigAt.y).toFixed(3) + ')';
+  const z = Math.round(H * pigAt.y); if (ms) setTimeout(() => { if (pigAt.on) o.style.zIndex = z; }, ms / 2); else o.style.zIndex = z;
+}
+// 걷는 중에 멈출 때: 지금 보이는 자리를 그대로 자리로 삼아요
+function stopPig(hold) {
+  const o = $('#pigBox'), A = $('#sky').getBoundingClientRect(), r = o.getBoundingClientRect(); pigAt.hold = Date.now() + hold;
+  if (pigAt.on && r.width) { pigAt.x = (r.left + r.width / 2 - A.left) / A.width; pigAt.y = (r.bottom - A.top) / A.height; pigAt.on = false; putPig(0); }
+  o.classList.remove('walk', 'sniff');
+}
+const facing = left => $('#pigBox').classList.toggle('left', left);
+const strolling = () => canMove() && S && S.quitAt && !document.hidden && !pigBusy && !flying && tourAt < 0 && !opened().length;
+// 1초마다 불러요. 쉬는 시간이 끝났으면 다음 행동을 골라요.
+function stroll() {
+  const now = Date.now(), o = $('#pigBox'); if (!strolling()) { if (pigAt.on) stopPig(0); return; }
+  if (pigAt.on || now < pigAt.next || now < pigAt.hold) return;
+  const A = $('#sky').getBoundingClientRect(); if (A.bottom < 60 || A.top > innerHeight - 60) return;
+  o.classList.remove('sniff'); const k = Math.random();
+  if (k < .16) { o.classList.add('sniff'); pigAt.next = now + 3000; return; }
+  if (k < .26) { hop(); pigAt.next = now + 1800; return; }
+  // 갈 곳 여덟 군데를 골라 보고, 바닥의 돈을 덜 가리는 쪽으로 가요. 왼쪽으로 갈 때는 식물 뒤로 지나가요.
+  const W = A.width, H = A.height, pw = o.offsetWidth / W * .55, ph = o.offsetHeight / H; let best = null;
+  for (let n = 0; n < 8; n++) {
+    const back = Math.random() < .28, x = back ? .16 + Math.random() * .26 : .5 + Math.random() * .34, y = back ? .775 + Math.random() * .02 : .79 + Math.random() * .17;
+    const hid = (laid || []).filter(c => { const [l, t] = SLOTS[c.slot]; return Math.abs(l / 100 - x) < pw && t / 100 < y + .01 && t / 100 > y - ph; }).length, far = Math.hypot((x - pigAt.x) * W, (y - pigAt.y) * H), cost = hid * 3 + (far < 50 ? 2 : 0) + Math.random();
+    if (!best || cost < best.cost) best = { x, y, far, cost };
+  }
+  const ms = Math.max(900, best.far / 34 * 1000); facing(best.x < pigAt.x); pigAt.x = best.x; pigAt.y = best.y; pigAt.on = true; o.classList.add('walk'); putPig(ms);
+  const id = pigAt.id = {}; setTimeout(() => { if (pigAt.id !== id || !pigAt.on) return; pigAt.on = false; o.classList.remove('walk'); pigAt.next = Date.now() + 1200 + Math.random() * 2600; }, ms);
+}
+// 돼지를 누르면 저금통을 열어요. 돼지에 가려진 돈을 눌렀으면 그 돈을 주워요.
+function tapPig(b, e) {
+  const m = e && e.clientX ? document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest('.g-cash')).find(Boolean) : null; if (m) return pickCash(m);
+  if (pigBusy || flying) return; stopPig(1500); if (canMove()) hop(); openPig();
 }
 function openPig() {
   const c = coins(), g = pigOf(c.inside);
@@ -262,38 +316,59 @@ async function growPlant(from) {
   end(); if (up) stageUp('sprout'); setTimeout(sendReview, 700);
 }
 const hasEnd = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0; };
+// 돈 하나가 떠올라 돼지 등의 구멍으로 들어가요. 지폐는 접혀서 들어가요.
+function throwCash(m, wait0) {
+  const k = m.__c.i, bill = CASH[k][1], art = m.querySelector('i'), [x, y] = spot(m, .5, .5), w = art.offsetWidth, h0 = w * (bill ? 32 / 68 : 1), [sx, sy] = spot($('#pigArt .slot'), .5, .5), h = bill ? w * .48 : h0, dx = sx - x, dy = sy - y - h / 2;
+  const thin = 'scale(' + (bill ? (15 / w).toFixed(3) : '.34') + ',1)', lie = 'scaleY(.74) rotate(' + SLOTS[m.__c.slot][2] + 'deg)', full = 'inset(-4px)', high = Math.min(0, dy) - 34;
+  const a = fly(cashSvg(k), 'mny', x, y, [{ transform: lie, clipPath: full }, { transform: 'translate(' + dx * .5 + 'px,' + high + 'px) rotate(' + (dx < 0 ? -10 : 10) + 'deg) scale(1.18)', offset: .46, clipPath: full, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'translate(' + dx + 'px,' + (dy - 6) + 'px) ' + thin, offset: .78, clipPath: full, easing: 'ease-in' }, { transform: 'translate(' + dx + 'px,' + (dy + h) + 'px) ' + thin, clipPath: 'inset(-4px -4px 100% -4px)' }], { duration: 720, delay: wait0 });
+  a.effect.target.style.cssText += ';width:' + w + 'px;height:' + h0 + 'px;margin:' + -h0 / 2 + 'px 0 0 ' + -w / 2 + 'px'; m.remove();
+  return a.finished.then(() => {
+    const pig = $('#pigArt .pig'); PLATFORM.tap();
+    pig.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(1.09,.9)' }, { transform: 'translateY(-5px) scale(.96,1.05)' }, { transform: 'none' }], { duration: 190 });
+  }).catch(() => { });
+}
+const slotPop = text => { const [x, y] = spot($('#pigArt .slot'), .5, 0); rise(text, Math.max(46, Math.min($('#sky').clientWidth - 46, x)), Math.max(112, y - 14)); };
+let stage0 = -1, dropAt = 0;
+const trackDrop = () => { if (Date.now() - dropAt > 6e4) track('coin_drop'); dropAt = Date.now(); };
+// 다 들어갔으면 화면을 맞추고, 새로 꾸밀 수 있게 됐으면 축하해요
+function landed() {
+  const up = pigOf(coins().inside).i > stage0; stage0 = -1; $('#pigArt').__h = ''; $('#pigCard').__h = ''; renderPig(); if (up) stageUp('pig'); setTimeout(sendReview, 700);
+}
+// 바닥의 돈 하나를 눌렀을 때
+function pickCash(m) {
+  if (pigBusy || !m.isConnected) return; const c = coins(), v = Math.min(CASH[m.__c.i][0], c.won); if (!(v > 0)) return renderPig();
+  if (stage0 < 0) stage0 = pigOf(c.inside).i;
+  // 화면이 닫혀도 기록이 남게 먼저 저장하고 움직임을 보여 줘요. 10원보다 적게 남으면 함께 넣어요.
+  S.pig = c.won - v < 10 ? unsmoked() : Math.min(unsmoked(), +(S.pig + v / perCig()).toFixed(4)); S.picked = true; save(true); trackDrop(); laid = laid.filter(x => x !== m.__c); const h = $('#ground .hint'); if (h) h.remove();
+  if (!canMove()) { m.remove(); landed(); return; }
+  flying++; stopPig(2200); facing(spot(m, .5, .5)[0] < pigAt.x * $('#sky').clientWidth); $('#pigArt .pig').classList.add('happy');
+  const now = coins(), g = pigOf(now.inside);
+  setTimeout(() => throwCash(m, 0).then(() => {
+    if (!S || !S.quitAt) { flying = 0; return; }
+    slotPop('+' + won(v)); $('#pigWon').textContent = won(now.inside); $('#pgBar i').style.width = (g.i > stage0 && stage0 >= 0 ? 100 : Math.round(g.p * 100)) + '%'; const q = $('#pigArt .heap'); if (q) q.innerHTML = heapSvg(g.p);
+    if (!--flying) setTimeout(() => { if (!flying && !pigBusy && S && S.quitAt) landed(); }, 420);
+  }), 0);
+}
+// 버튼: 바닥의 돈을 모두 넣어요
 async function dropCoins() {
-  if (pigBusy) return; const c = coins(); if (!c.won) { hop(); return openPig(); }
-  // 화면이 닫혀도 기록이 남게 먼저 저장하고 움직임을 보여 줘요
-  const g0 = pigOf(c.inside), all = c.inside + c.won, g = pigOf(all), up = g.i > g0.i;
-  S.pig = unsmoked(); save(true); track('coin_drop');
-  if (!canMove()) { renderPig(); if (up) setTimeout(() => stageUp('pig'), 400); return; }
+  if (pigBusy || flying) return; const c = coins(); if (!c.won) { if (canMove()) hop(); return openPig(); }
+  const g0 = pigOf(c.inside), g = pigOf(c.inside + c.won), up = g.i > g0.i; stage0 = g0.i;
+  S.pig = unsmoked(); S.picked = true; save(true); trackDrop();
+  if (!canMove()) { landed(); return; }
   pigBusy = true; const go = $('#pigCard .wg-go'); go.classList.add('off');
   try {
-    await showGarden();
-    const box = $('#pigBox'), pig = box.querySelector('.pig'), list = pieces(c.won), n = list.length, b = box.querySelector('.bub'); if (b) b.remove(); pig.classList.add('happy');
-    const [sx, sy] = spot(pig, .435, .325), gap = 130, heap = pig.querySelector('.heap'), t0 = performance.now(), T = n * gap + 640;
+    stopPig(2500); await showGarden(); const h = $('#ground .hint'); if (h) h.remove();
+    const pig = $('#pigArt .pig'), list = [...$('#ground').children].sort((a, b) => a.__c.i - b.__c.i), n = list.length, gap = 120, heap = $('#pigArt .heap'), t0 = performance.now(), T = n * gap + 600; laid = []; pig.classList.add('happy');
     const count = () => { if (!pigBusy) return; const p = Math.max(0, Math.min(1, (performance.now() - t0 - 560) / (T - 560))); $('#pigWon').textContent = won(c.inside + c.won * p); if (p < 1) requestAnimationFrame(count); }; count();
-    // 큰돈부터 하나씩 들려서 구멍 위에 섰다가 아래로 쏙 들어가요. 지폐는 접혀서 들어가요.
-    list.forEach((k, i) => {
-      const m = box.querySelector('.pc[data-k="' + i + '"]'), r = m.getBoundingClientRect(), [x, y] = spot(m, .5, .5), bill = CASH[k][1], dx = sx - x, h = bill ? r.width * .48 : r.height, dy = sy - y - h / 2, o = i * gap, wob = i % 2 ? 9 : -9;
-      const thin = bill ? 'scale(' + (17 / r.width).toFixed(3) + ',1)' : 'scale(.34,1)';
-      const a = fly(cashSvg(k), 'mny', x, y, [{ transform: 'rotate(0)', opacity: 0, clipPath: 'inset(-4px)' }, { transform: 'rotate(0)', opacity: 1, offset: .02, clipPath: 'inset(-4px)' }, { transform: 'translate(' + dx * .5 + 'px,' + (Math.min(0, dy) - 40) + 'px) rotate(' + wob + 'deg) scale(1.16)', opacity: 1, offset: .46, clipPath: 'inset(-4px)', easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'translate(' + dx + 'px,' + (dy - 5) + 'px) ' + thin, opacity: 1, offset: .76, clipPath: 'inset(-4px)', easing: 'ease-in' }, { transform: 'translate(' + dx + 'px,' + (dy + h) + 'px) ' + thin, opacity: 1, clipPath: 'inset(-4px -4px 100% -4px)' }], { duration: 760, delay: o });
-      const e = a.effect.target; e.style.cssText += ';width:' + r.width + 'px;height:' + r.height + 'px;margin:' + -r.height / 2 + 'px 0 0 ' + -r.width / 2 + 'px';
-      setTimeout(() => { m.style.visibility = 'hidden'; }, o + 20);
-      a.finished.then(() => {
-        if (i % 2 === 0) PLATFORM.tap(); if (heap) heap.innerHTML = heapSvg(up ? g0.p + (1 - g0.p) * (i + 1) / n : g0.p + (g.p - g0.p) * (i + 1) / n);
-        pig.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(1.09,.9)' }, { transform: 'translateY(-5px) scale(.96,1.05)' }, { transform: 'none' }], { duration: 190 });
-      }).catch(() => { });
-    });
+    list.forEach((m, i) => setTimeout(() => throwCash(m, 0).then(() => { if (heap) heap.innerHTML = heapSvg(up ? g0.p + (1 - g0.p) * (i + 1) / n : g0.p + (g.p - g0.p) * (i + 1) / n); }), i * gap));
     barTo('#pgBar', g0.p, up ? 1 : g.p, T);
-    await wait(T + 120);
-    const [px, py] = spot(pig, .5, .5); burst(px, py, 16, 88); rise('+' + won(c.won), px, py - 62); hop();
+    await wait(T + 180);
+    const [px, py] = spot(pig, .5, .5); burst(px, py, 16, 80); slotPop('+' + won(c.won)); hop();
     await wait(up ? 900 : 800);
   } catch (e) { console.warn('coins', e); }
-  pigBusy = false; if (!S || !S.quitAt) return; $('#pigBox').__k = ''; $('#pigCard').__h = ''; renderPig(); if (up) stageUp('pig'); setTimeout(sendReview, 700);
+  pigBusy = false; if (!S || !S.quitAt) return; landed();
 }
-function hop() { const p = $('#pigBox .pig'); if (p && p.animate && !quiet.matches) p.animate([{ transform: 'none' }, { transform: 'scale(1.08,.9)', offset: .18 }, { transform: 'translateY(-22px) rotate(-4deg)', offset: .5 }, { transform: 'translateY(0) scale(1.08,.92)', offset: .82 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); }
+function hop() { const p = $('#pigArt .pig'); if (p && p.animate && !quiet.matches) p.animate([{ transform: 'none' }, { transform: 'scale(1.08,.9)', offset: .18 }, { transform: 'translateY(-22px) rotate(-4deg)', offset: .5 }, { transform: 'translateY(0) scale(1.08,.92)', offset: .82 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); }
 // 새 단계가 됐을 때: 큰 그림과 색종이
 function stageUp(kind) {
   if (!S || !S.quitAt || opened().length || tourAt >= 0) return;
@@ -967,7 +1042,7 @@ function endTour(done) {
   if (tourAt < 0) return; tourAt = -1; $('#tour').hidden = true; track(done ? 'tour_done' : 'tour_skip');
   if (frInv) setTab('quest', 'friend'); else setTab('home');
 }
-window.addEventListener('resize', () => tourPlace());
+window.addEventListener('resize', () => { tourPlace(); if (S && S.quitAt && tab === 'home') putPig(0); });
 
 /* ---------- 기록: 몸 ---------- */
 const nextStage = e => STAGES.find(s => s.at > e);
@@ -1349,7 +1424,7 @@ async function wipe() {
   if (S.lg.on) { try { await lgSend('leave'); } catch (e) { toast('대회 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (alTok) { try { await alSend(true); } catch (e) { toast('알림 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
   if (S.notify.on) await pushOff(true);
-  S = null; C = []; lgV = null; frV = null; clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
+  S = null; C = []; lgV = null; frV = null; laid = null; clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
 }
 
 /* ---------- 백업 ---------- */
@@ -1581,7 +1656,7 @@ const ACTS = {
   lgAll: () => { lgAll = !lgAll; renderLeague(); }, lgRetry: () => { lgErr = ''; renderLeague(); lgLoad(); }, join: () => openJoin('league'), nick: rollNick, joinGo, leave,
   lgCheck: () => { if (!checkedToday()) checkin(); else lgSend('check').catch(e => toast(e.message)); },
   lgCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); dqAuto('league'); lgSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderLeague(); }); } },
-  sprout: () => { if (!checkedToday() && el() >= 0) checkin(); else openSprout(); }, coins: dropCoins,
+  sprout: () => { if (!checkedToday() && el() >= 0) checkin(); else openSprout(); }, coins: dropCoins, pig: tapPig, pick: b => pickCash(b),
   frNew: () => openJoin('create'), frIn: () => openJoin('friend'), frNo: () => { setInv(''); renderFriends(); }, frRetry: () => { frErr = ''; renderFriends(); frLoad(); }, frInvite, frLeave,
   frCheck: () => { if (!checkedToday()) checkin(); else frSend('check').catch(e => toast(e.message)); },
   frCheer: b => { if (!b.classList.contains('on')) { b.classList.add('on'); PLATFORM.tap(); dqAuto('league'); track('friend_cheer'); frSend('cheer', { to: b.dataset.id }).catch(e => { toast(e.message); renderFriends(); }); } },
@@ -1614,7 +1689,7 @@ const ACTS = {
 document.addEventListener('click', e => {
   const link = e.target.closest('a[href]');
   if (link && TOSS) { e.preventDefault(); PLATFORM.openURL(link.href); return; }
-  const b = e.target.closest('[data-act]'); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](b);
+  const b = e.target.closest('[data-act]'); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](b, e);
 });
 document.addEventListener('input', e => {
   const t = e.target;
@@ -1666,7 +1741,7 @@ $$('[data-ic]').forEach(i => i.innerHTML = icon(i.dataset.ic));
 let tick = 0, lastDay = todayKey();
 setInterval(() => {
   if (!S || !S.quitAt || $('#app').hidden) return;
-  if (tab === 'home') renderClock();
+  if (tab === 'home') { renderClock(); stroll(); }
   if (++tick % 30) return;
   if (tab === 'home') renderHome(); else if (tab === 'reward') renderReward(); else if (tab === 'log') renderLog(); else if (tab === 'quest') renderQuest();
   checks();

@@ -1,31 +1,51 @@
 // 오늘 탭의 두 그림: 체크할 때마다 자라는 새싹과, 넣은 돈만큼 꾸며지는 저금통.
 // 화면 밖에서도 점검할 수 있게 값만 받아 그림(SVG 글자)으로 돌려줘요.
-const f = n => +n.toFixed(1);
+const f = n => +n.toFixed(1), f2 = n => +n.toFixed(3);
 
 /* ---------- 새싹 ---------- */
 // 체크한 날을 모두 더해서 자라요. 쉬었다 와도 줄어들지 않아요.
-export const GROW = [[0, '씨앗'], [1, '새싹'], [7, '줄기'], [21, '꽃봉오리'], [30, '꽃'], [60, '꽃 세 송이'], [100, '꽃밭']];
-// 꽃밭에 피는 작은 꽃의 자리: [가로 위치, 키]
+export const GROW = [[0, '씨앗'], [1, '새싹'], [7, '줄기'], [21, '꽃봉오리'], [30, '꽃'], [60, '꽃 세 송이'], [100, '꽃밭'], [150, '어린나무'], [200, '푸른 나무'], [300, '꽃나무'], [365, '열매나무'], [500, '새집 나무'], [730, '그네 나무'], [1000, '숲']];
+// 나무 둘레에 피는 작은 꽃의 자리: [가로 위치, 키]. 100일부터 50일마다 하나씩 늘어요.
 const SPOTS = [[46, 22], [114, 26], [30, 15], [130, 17], [58, 13], [103, 14], [38, 32], [122, 36], [23, 25], [138, 27], [52, 38], [109, 42]];
-export const FULL = 100 + (SPOTS.length - 2) * 50;
+export const FULL = GROW[GROW.length - 1][0];
+const FRUIT = 25; // 열매나무가 된 뒤에는 25일마다 열매가 하나씩 늘어요
+export const fruits = n => n < 365 ? 0 : 3 + Math.floor((Math.min(n, FULL) - 365) / FRUIT);
 export function sproutOf(days) {
   const n = Math.max(0, Math.floor(days)), i = GROW.filter(g => n >= g[0]).length - 1;
-  // 꽃밭이 된 뒤에는 50일마다 꽃이 하나씩 늘고, 자리가 다 차면 다음 단계가 없어요
   if (n >= FULL) return { n, i, name: GROW[i][1], next: '', left: 0, p: 1 };
-  const from = i < GROW.length - 1 ? GROW[i][0] : Math.floor(n / 50) * 50, next = i < GROW.length - 1 ? GROW[i + 1] : [from + 50, '다음 꽃'];
+  let from = GROW[i][0], next = GROW[i + 1];
+  // 단계 사이가 먼 때에는 다음 열매를 가까운 목표로 보여 줘요
+  if (n >= 365) { const k = 365 + Math.floor((n - 365) / FRUIT) * FRUIT; if (k + FRUIT < next[0]) next = [k + FRUIT, '다음 열매']; from = Math.max(from, k); }
   return { n, i, name: GROW[i][1], next: next[1], left: next[0] - n, p: (n - from) / (next[0] - from) };
 }
 const height = n => (n <= 0 ? 0 : 16 + 80 * (1 - Math.exp(-n / 24)));
 const LEAF_DAYS = [2, 5, 9, 14, 20, 28, 38, 52];
 const leaf = (x, y, len, deg, c) => '<path d="M0 0C' + f(-.44 * len) + ' ' + f(-.22 * len) + ' ' + f(-.42 * len) + ' ' + f(-.72 * len) + ' 0 ' + f(-len) + 'C' + f(.42 * len) + ' ' + f(-.72 * len) + ' ' + f(.44 * len) + ' ' + f(-.22 * len) + ' 0 0Z" fill="' + c + '" transform="translate(' + f(x) + ' ' + f(y) + ') rotate(' + deg + ')"/>';
 const flower = (x, y, r) => '<g transform="translate(' + f(x) + ' ' + f(y) + ')">' + [0, 72, 144, 216, 288].map(d => '<ellipse cx="0" cy="' + f(-r * .62) + '" rx="' + f(r * .44) + '" ry="' + f(r * .58) + '" transform="rotate(' + d + ')"/>').join('') + '<circle r="' + f(r * .34) + '" fill="#f7b52c"/></g>';
+// 150일부터는 나무예요. age는 150일에 0, 730일에 1이고 그 사이에 줄기와 잎이 조금씩 커져요.
+const age = n => Math.max(0, Math.min(1, (n - 150) / 580)) ** .8;
+function tree(x, y, z, n, plain) {
+  const a = age(n), T = 44 + 9 * a, R = 28 + 17 * a, w = 7 + 9 * a, cy = -T - R * .72, c = (dx, dy, r, col) => '<circle cx="' + f(dx * R) + '" cy="' + f(cy + dy * R) + '" r="' + f(r * R) + '" fill="' + col + '"/>';
+  let h = '<g transform="translate(' + x + ' ' + y + ') scale(' + z + ')"><path d="M' + f(-w * .85) + ' 1Q' + f(-w * .5) + ' -6 ' + f(-w / 2) + ' ' + f(-T * .5) + 'L' + f(-w * .42) + ' ' + f(cy) + 'H' + f(w * .42) + 'L' + f(w / 2) + ' ' + f(-T * .5) + 'Q' + f(w * .5) + ' -6 ' + f(w * .85) + ' 1Z" fill="#9a6b45"/><path d="M' + f(w * .1) + ' -4L' + f(w * .12) + ' ' + f(-T * .8) + '" stroke="#7d5334" stroke-width="' + f(w * .16) + '" stroke-linecap="round"/>';
+  if (n >= 200) h += '<path d="M0 ' + f(-T * .72) + 'L' + f(-R * .62) + ' ' + f(cy + R * .5) + 'M0 ' + f(-T * .82) + 'L' + f(R * .66) + ' ' + f(cy + R * .5) + '" stroke="#9a6b45" stroke-width="' + f(w * .42) + '" stroke-linecap="round"/>';
+  h += c(-.74, .3, .68, '#3fa468') + c(.76, .28, .7, '#3fa468') + c(0, .36, .8, '#3fa468') + c(-.42, -.1, .78, '#58bd74') + c(.46, -.12, .76, '#58bd74') + c(0, -.5, .74, '#74cf7e') + (n >= 200 ? c(-.5, -.34, .36, '#93df8c') + c(.34, -.66, .3, '#93df8c') : '');
+  // 잎 사이의 자리: 해바라기 씨처럼 고르게 퍼뜨려요
+  const at = (k, m, far) => { const q = Math.sqrt((k + .5) / m) * far * R, d = k * 2.4 + .6; return [f(Math.cos(d) * q * 1.12), f(cy - .04 * R + Math.sin(d) * q * .86)]; };
+  if (n >= 300) for (let k = 0, m = n < 365 ? 13 + Math.floor((n - 300) / 6) : 9; k < m; k++) { const [X, Y] = at(k, m, 1.16); h += '<g transform="translate(' + X + ' ' + Y + ')" fill="#ffc2d4">' + [0, 72, 144, 216, 288].map(q => '<circle cx="0" cy="-2.6" r="2.3" transform="rotate(' + q + ')"/>').join('') + '<circle r="1.5" fill="#f7b52c"/></g>'; }
+  for (let k = 0, m = fruits(n); k < m; k++) { const [X, Y] = at(k, Math.max(12, m), 1.02); h += '<g transform="translate(' + X + ' ' + Y + ')"><path d="M0-3.500q.4-2 2-2.600" fill="none" stroke="#7d5334" stroke-width="1" stroke-linecap="round"/><circle r="3.800" fill="#f0503c"/><circle cx="-1.200" cy="-1.200" r="1.100" fill="#fff" fill-opacity=".7"/></g>'; }
+  if (n >= 730 && !plain) h += '<g class="swing" style="transform-origin:' + f(R * .72) + 'px ' + f(cy + R * .8) + 'px"><path d="M' + f(R * .72 - 7) + ' ' + f(cy + R * .8) + 'V-13M' + f(R * .72 + 7) + ' ' + f(cy + R * .8) + 'V-13" stroke="#7d5334" stroke-width="1.300"/><rect x="' + f(R * .72 - 10) + '" y="-14.500" width="20" height="4" rx="1.600" fill="#d2603f"/></g>';
+  if (n >= 500 && !plain) h += '<g transform="translate(' + f(-R * .74) + ' ' + f(cy + R * .86) + ')"><path d="M0-9V-15" stroke="#7d5334" stroke-width="1.500"/><rect x="-7" y="-4" width="14" height="13" rx="1.400" fill="#f3d9a4"/><path d="M-10-3 0-12 10-3Z" fill="#4a90e2" stroke="#4a90e2" stroke-width="1.500" stroke-linejoin="round"/><circle cy="1.600" r="3" fill="#6b4527"/><path d="M0 6.400v3.400" stroke="#7d5334" stroke-width="1.500" stroke-linecap="round"/><circle cx="1.200" cy="1.800" r="1.900" fill="#5bb0ea"/><path d="M2.800 1.800l2 .7-2 .7Z" fill="#f2a93b"/></g>';
+  return h + '</g>';
+}
 export function sproutSvg(days) {
   const n = Math.max(0, Math.floor(days)), H = height(n), G = 132, sway = y => 80 + Math.sin(y / 30) * 3, at = h => [sway(h), G - h];
   let h = '<ellipse cx="80" cy="137" rx="31" ry="7.5" fill="var(--soil)"/><ellipse cx="80" cy="135.5" rx="23" ry="4.4" fill="#fff" fill-opacity=".14"/><g class="sway">', fl = '';
-  // 꽃밭: 100일부터 양옆에 꽃이 늘어요
-  const extra = n < 100 ? 0 : 2 + Math.floor((Math.min(n, FULL) - 100) / 50);
-  SPOTS.slice(0, extra).reverse().forEach(([x, y]) => { h += '<path d="M' + x + ' 134V' + (134 - y) + '" class="stem" stroke-width="2.6"/>'; fl += flower(x, 134 - y, 8.5); });
-  if (!n) h += '<ellipse cx="80" cy="130" rx="7" ry="5" fill="var(--g)" transform="rotate(-18 80 130)"/>';
+  const extra = n < 100 ? 0 : 2 + Math.floor((Math.min(n, 600) - 100) / 50);
+  if (n >= FULL) h = tree(25, 133, .5, n, 1) + tree(135, 133, .52, n, 1) + h; // 숲: 뒤에 나무 두 그루가 더 자라요
+  const low = n < 150 ? 1 : .6, big = n < 150 ? 8.5 : 6.4; // 나무가 되면 꽃은 발치에 낮게 피어요
+  SPOTS.slice(0, extra).reverse().forEach(([x, k]) => { const y = k * low; h += '<path d="M' + x + ' 134V' + f(134 - y) + '" class="stem" stroke-width="2.6"/>'; fl += flower(x, 134 - y, big); });
+  if (n >= 150) { h += '<g class="petal">' + fl + '</g>' + tree(80, 134, 1, n); fl = ''; }
+  else if (!n) h += '<ellipse cx="80" cy="130" rx="7" ry="5" fill="var(--g)" transform="rotate(-18 80 130)"/>';
   else {
     let d = 'M80 ' + (G + 2); for (let k = 1; k <= 12; k++) { const [x, y] = at(H * k / 12); d += 'L' + f(x) + ' ' + f(y); }
     h += '<path d="' + d + '" class="stem" stroke-width="' + f(3.4 + Math.min(2.2, n / 30)) + '"/>';
@@ -42,8 +62,8 @@ export function sproutSvg(days) {
     }
   }
   // 어릴 때는 가까이, 자라면 조금 멀리서 보여 줘요
-  const V = n < 100 ? f(Math.max(96, Math.min(140, H + 56))) : 140;
-  return '<svg viewBox="' + f(80 - V / 2) + ' ' + f(149 - V) + ' ' + V + ' ' + V + '" class="sprout" aria-hidden="true">' + h + (fl ? '<g class="petal">' + fl + '</g>' : '') + '</g></svg>';
+  const V = n < 100 ? f(Math.max(96, Math.min(140, H + 56))) : n < 150 ? 140 : f(140 + 32 * age(n));
+  return '<svg viewBox="' + f(80 - V / 2) + ' ' + f(149 - V) + ' ' + V + ' ' + V + '" class="sprout" style="--v:' + f2(Math.max(1, V / 140)) + '" aria-hidden="true">' + h + (fl ? '<g class="petal">' + fl + '</g>' : '') + '</g></svg>';
 }
 
 /* ---------- 저금통 ---------- */
@@ -58,7 +78,7 @@ export const CASH = [[50000, 1, '오만원', '#f0c95a', '#fbe7a6', '#7d5a08'], [
   [500, 0, '500원', '#a9b2bf', '#e6eaf0', '#4a5462', 26], [100, 0, '100원', '#a9b2bf', '#e6eaf0', '#4a5462', 23.5], [50, 0, '50원', '#b3bac5', '#eceff3', '#566070', 21], [10, 0, '10원', '#bd7d50', '#ebbd97', '#75421d', 18.5]];
 // 금액을 큰 단위부터 나눠요. [[단위 번호, 장수], …]. 10원보다 작은 돈은 그림에서 빠져요.
 export function cashOf(won) { let r = Math.max(0, Math.round(won)); return CASH.map((c, i) => { const n = Math.floor(r / c[0]); r -= n * c[0]; return [i, n]; }).filter(x => x[1]); }
-// 쌓아 보여 줄 만큼만: 지폐 네 장, 동전 여섯 개까지. 금액은 글자로 정확히 적어요.
+// 바닥에 놓을 만큼만: 지폐 네 장, 동전 여섯 개까지. 정확한 금액은 버튼에 적어요.
 export function pieces(won) {
   const all = cashOf(won).flatMap(([i, n]) => Array(Math.min(n, 6)).fill(i)), k = [...all.filter(i => CASH[i][1]).slice(0, 4), ...all.filter(i => !CASH[i][1]).slice(0, 6)];
   return k.length || !(won > 0) ? k : [7];
@@ -73,14 +93,14 @@ function face(i) {
 }
 // 하나만 그릴 때
 export const cashSvg = i => { const d = CASH[i][6]; return '<svg viewBox="' + (d ? [-d / 2, -d / 2, d, d] : [-34, -16, 68, 32]).join(' ') + '" aria-hidden="true">' + face(i) + '</svg>'; };
-// 저금통 옆에 쌓인 돈: 뒤에는 지폐, 앞에는 동전
-export function pileSvg(list) {
-  const bills = list.filter(i => CASH[i][1]), cs = list.filter(i => !CASH[i][1]), front = cs.slice(0, 3), back = cs.slice(3), up = back.length ? 36 : cs.length ? 21 : 4, w = (front.length - 1) * 22;
-  const g = (k, x, y, r, i) => '<g class="pc" data-k="' + k + '" transform="translate(' + f(x) + ' ' + f(y) + ') rotate(' + r + ')">' + face(i) + '</g>', o = [];
-  bills.forEach((i, k) => o.push(g(k, 36 + [0, 1.6, -1.2, .8][k], 100 - up - 16 - (bills.length - 1 - k) * 9, [-1.5, 1.5, -2, 1][k], i)));
-  back.forEach((i, k) => o.push(g(bills.length + 3 + k, 36 - (back.length - 1) * 11 + k * 22, 100 - 17.5 - CASH[i][6] / 2, 0, i)));
-  front.forEach((i, k) => o.push(g(bills.length + k, 36 - w / 2 + k * 22, 100 - CASH[i][6] / 2, 0, i)));
-  return '<svg viewBox="0 0 72 102" class="pile" aria-hidden="true"><ellipse cx="36" cy="99" rx="' + (list.length ? 31 : 22) + '" ry="3.200" fill="#06251f" fill-opacity=".14"/>' + o.join('') + '</svg>';
+// 초원 바닥의 자리: [가로, 세로, 기울기]. 가로세로는 그림 크기 가운데 몇 %인지예요. 손가락으로 따로 누를 수 있게 떨어뜨려 놓았어요.
+export const SLOTS = [[50, 94, -10], [81, 87.5, 12], [70, 80.5, -8], [90, 94.5, -14], [10.5, 94, 9], [62, 87.5, 6], [89.5, 80.5, 10], [30, 95, -7], [70, 94.5, 8], [53, 80.5, -12]];
+// 지금 놓인 돈(now)을 새 목록(list)에 맞춰요. 그대로 있는 돈은 자리를 지키고, 모자라면 빈자리에 놓아요.
+export function layCash(now, list) {
+  const left = [...list], out = [];
+  for (const x of now) { const k = left.indexOf(x.i); if (k >= 0) { left.splice(k, 1); out.push(x); } }
+  for (const i of left) { const slot = SLOTS.findIndex((_, k) => !out.some(x => x.slot === k)); if (slot >= 0) out.push({ i, slot }); }
+  return out;
 }
 
 // 넣은 돈이 이만큼 되면 저금통이 하나씩 꾸며져요. 피웠다고 줄어들지 않아요.
@@ -102,11 +122,11 @@ export function pigArt(i, level) {
   const id = 'pg' + ++uid, gold = i >= 7, on = k => i >= k, a = gold ? '#ffd257' : 'var(--pig)', b = gold ? '#e8a51c' : 'var(--pig2)', c = gold ? '#8a5a06' : 'var(--pig3)';
   return '<svg viewBox="0 -14 124 106" class="pig" aria-hidden="true"><defs><clipPath id="' + id + '"><circle cx="52" cy="54" r="19"/></clipPath></defs>' +
     '<path class="tail" d="M17 46q-10-1-8-9 2-5 6-1" fill="none" stroke="' + b + '" stroke-width="4" stroke-linecap="round"/>' +
-    '<g fill="' + b + '"><rect x="33" y="71" width="14" height="19" rx="6"/><rect x="74" y="71" width="14" height="19" rx="6"/>' + (on(3) ? '' : '<path d="M84 25L101 12Q105 24 98 35Z"/>') + '</g>' +
+    '<g fill="' + b + '"><rect class="lg b" x="24" y="69" width="13" height="19" rx="6"/><rect class="lg a" x="66" y="69" width="13" height="19" rx="6"/><rect class="lg a" x="36" y="71" width="14" height="19" rx="6"/><rect class="lg b" x="78" y="71" width="14" height="19" rx="6"/>' + (on(3) ? '' : '<path d="M84 25L101 12Q105 24 98 35Z"/>') + '</g>' +
     '<ellipse cx="60" cy="51" rx="46" ry="32" fill="' + a + '"/><path d="M20 42Q27 27 42 24" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>' +
     (on(6) ? '<g class="wing"><path d="M36 38C20 34 8 22 8 6c10 2 17 7 21 13C28 12 28 6 30 0c9 7 15 19 15 34Z" fill="#fff"/><path d="M36 36C26 31 18 24 14 14M40 33C36 26 34 18 33 10" fill="none" stroke="#c9d6e6" stroke-width="2" stroke-linecap="round"/></g>' : '') +
     '<circle cx="52" cy="54" r="19" fill="#fff" fill-opacity=".62"/><g clip-path="url(#' + id + ')"><g class="heap">' + heapSvg(level) + '</g></g><circle cx="52" cy="54" r="19" fill="none" stroke="' + b + '" stroke-width="2.6"/><path d="M39 47q3-7 9-8.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' +
-    '<rect x="42" y="19.5" width="24" height="5" rx="2.5" fill="' + c + '"/>' +
+    '<rect class="slot" x="42" y="19.5" width="24" height="5" rx="2.5" fill="' + c + '"/>' +
     '<rect x="100" y="43" width="16" height="21" rx="7.5" fill="' + b + '"/><circle cx="106.5" cy="50.5" r="1.8" fill="' + c + '"/><circle cx="106.5" cy="57.5" r="1.8" fill="' + c + '"/>' +
     '<circle class="eye" cx="88" cy="43" r="3.6" fill="' + c + '"/><path class="joy" d="M83 45q5-7 10 0" fill="none" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/><ellipse cx="86" cy="54" rx="5" ry="3.2" fill="#ff7d95" fill-opacity="' + (gold ? .3 : .5) + '"/>' +
     (on(2) ? '<path d="M75 21Q83 48 74 81" fill="none" stroke="#2f9e6e" stroke-width="9" stroke-linecap="round"/><path d="M75 21Q83 48 74 81" fill="none" stroke="#a5f3d1" stroke-width="9" stroke-dasharray="4 8" stroke-dashoffset="-5"/><path d="M73 72l-9 17h10l5-14Z" fill="#2f9e6e"/>' : '') +

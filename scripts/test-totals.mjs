@@ -1,7 +1,7 @@
 // 총 기록, 새싹, 저금통 계산 점검: node scripts/test-totals.mjs
 import assert from 'node:assert/strict';
 import { cigsIn, pastOf, moneyPoints } from '../public/totals.js';
-import { GROW, FULL, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, pieces, pileSvg, PIGS, pigOf, pigArt, heapSvg } from '../public/widgets.js';
+import { GROW, FULL, fruits, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, layCash, pieces, SLOTS, PIGS, pigOf, pigArt, heapSvg } from '../public/widgets.js';
 import { moneyModel, moneyChart } from '../public/charts.js';
 import { potOf } from '../public/ladder.js';
 import { TOUR } from '../public/tour.js';
@@ -33,10 +33,12 @@ assert.equal(m.at(1).won, saved); assert.equal(m.at(11 / 50).won, 50000); assert
 assert.ok(!/NaN|Infinity|undefined/.test(moneyChart(o, ['a', 'b'])));
 
 // 새싹: 단계 이름, 남은 날, 막대가 맞고 그림에 이상한 값이 없어요
-assert.deepEqual([0, 1, 6, 7, 21, 30, 60, 100, 400].map(n => sproutOf(n).name), ['씨앗', '새싹', '새싹', '줄기', '꽃봉오리', '꽃', '꽃 세 송이', '꽃밭', '꽃밭']);
-assert.equal(sproutOf(10).left, 11); assert.equal(sproutOf(120).left, 30); assert.equal(sproutOf(150).left, 50); assert.equal(sproutOf(-3).n, 0);
-for (let n = 0; n < FULL; n++) { const g = sproutOf(n), s = sproutSvg(n); assert.ok(g.left > 0 && g.p >= 0 && g.p < 1, 'p ' + n); if (n >= 100) assert.notEqual(s, sproutSvg(n + g.left), n + '일: 약속한 꽃이 실제로 늘어야 해요'); assert.ok(!/NaN|Infinity|undefined|--\d/.test(s), 'svg ' + n); if (n) assert.notEqual(n < 40 ? s : '', n < 40 ? sproutSvg(n - 1) : ' ', n + '일: 매일 달라져야 해요'); }
-assert.equal(GROW.length, 7); assert.equal(FULL, 600); assert.equal(sproutOf(599).left, 1); assert.deepEqual([sproutOf(600).next, sproutOf(900).name], ['', '꽃밭']); assert.equal(sproutSvg(600), sproutSvg(2000));
+assert.deepEqual([0, 1, 6, 7, 21, 30, 60, 100, 149, 150, 200, 300, 365, 500, 730, 1000, 3000].map(n => sproutOf(n).name), ['씨앗', '새싹', '새싹', '줄기', '꽃봉오리', '꽃', '꽃 세 송이', '꽃밭', '꽃밭', '어린나무', '푸른 나무', '꽃나무', '열매나무', '새집 나무', '그네 나무', '숲', '숲']);
+assert.equal(sproutOf(10).left, 11); assert.deepEqual([sproutOf(120).next, sproutOf(120).left], ['어린나무', 30]); assert.deepEqual([sproutOf(370).next, sproutOf(370).left], ['다음 열매', 20]); assert.deepEqual([sproutOf(495).next, sproutOf(495).left], ['새집 나무', 5]); assert.equal(sproutOf(-3).n, 0);
+for (let n = 0; n < FULL; n++) { const g = sproutOf(n), s = sproutSvg(n); assert.ok(g.left > 0 && g.p >= 0 && g.p < 1, 'p ' + n); assert.ok(!/NaN|undefined/.test(s), 'svg ' + n); assert.notEqual(s, sproutSvg(n + g.left), n + '일: 약속한 변화가 실제로 보여야 해요'); if (g.next === '다음 열매') assert.equal(fruits(n + g.left), fruits(n) + 1); }
+assert.equal(GROW.length, 14); assert.equal(FULL, 1000); assert.equal(sproutOf(999).left, 1); assert.deepEqual([sproutOf(1000).next, sproutOf(1000).p], ['', 1]); assert.equal(sproutSvg(1000), sproutSvg(4000));
+// 전에 피운 둘레의 꽃은 나무가 된 뒤에도 줄지 않아요
+for (const [n, k] of [[100, 2], [150, 3], [350, 7], [600, 12], [1000, 12]]) assert.ok((sproutSvg(n).match(/V1[0-3][\d.]*" class="stem" stroke-width="2.6"/g) || []).length === k, n + '일의 꽃');
 
 // 저금통: 넣은 돈 + 안 넣은 돈 = 지킨 돈
 for (const [u, put, s] of [[142, 118, 31950], [142, 0, 31950], [142, 142, 31950], [10, 50, 2250], [0, 0, 0], [30, undefined, 6750]]) { const c = coinsOf(u, put, s, 225); assert.equal(c.won + c.inside, s); assert.ok(c.n >= 0 && c.won >= 0 && c.inside >= 0); }
@@ -44,8 +46,12 @@ assert.equal(coinsOf(142, 118, 31950, 225).n, 24); assert.equal(coinsOf(142, 0, 
 // 돈 그림: 큰 단위부터 나눈 합이 금액과 같고(10원 미만만 빠짐), 쌓인 그림은 지폐 네 장, 동전 여섯 개까지
 for (const w of [0, 5, 9, 10, 225, 1575, 5400, 9950, 31950, 88880, 1234567]) { const c = cashOf(w), sum = c.reduce((a, [i, n]) => a + CASH[i][0] * n, 0); assert.equal(sum, w - w % 10); assert.ok(c.every(([i, n]) => n > 0 && (i === 0 || n * CASH[i][0] < CASH[i - 1][0]))); }
 assert.deepEqual(cashOf(5400).map(([i, n]) => CASH[i][2] + n), ['오천원1', '100원4']);
-for (const w of [225, 5400, 31950, 99990, 5e6]) { const k = pieces(w), b = k.filter(i => CASH[i][1]); assert.ok(b.length <= 4 && k.length - b.length <= 6 && k.length > 0); assert.equal(pileSvg(k).match(/class="pc"/g).length, k.length); k.forEach((_, i) => assert.ok(pileSvg(k).includes('data-k="' + i + '"'))); assert.ok(!/NaN|undefined/.test(pileSvg(k))); }
-assert.deepEqual([pieces(0), pieces(4)], [[], [7]]); assert.ok(!pileSvg([]).includes('class="pc"'));
+for (const w of [225, 5400, 31950, 99990, 5e6]) { const k = pieces(w), b = k.filter(i => CASH[i][1]); assert.ok(b.length <= 4 && k.length - b.length <= 6 && k.length > 0 && k.length <= SLOTS.length); }
+assert.deepEqual([pieces(0), pieces(4)], [[], [7]]);
+// 하나씩 주우면 남은 돈은 자리를 지키고, 끝까지 주우면 합이 처음 금액과 같아요
+for (const w of [5400, 31950, 88880, 1234560]) { let rest = w, now = layCash([], pieces(w)), sum = 0, guard = 0; assert.equal(new Set(now.map(x => x.slot)).size, now.length); while (now.length && guard++ < 500) { const x = now[guard % now.length], v = CASH[x.i][0]; sum += v; rest -= v; const keep = now.filter(y => y !== x), next = layCash(keep, pieces(rest)); assert.ok(keep.every(y => next.includes(y)), '자리 유지 ' + w); assert.equal(new Set(next.map(y => y.slot)).size, next.length); now = next; } assert.deepEqual([sum, rest], [w, 0]); }
+// 넣은 개비 수가 소수여도 금액이 맞아요
+{ const c0 = coinsOf(24, 0, 5400, 225), put = +(5000 / 225).toFixed(4), c = coinsOf(24, put, 5400, 225); assert.equal(c0.won, 5400); assert.equal(Math.round(c.inside), 5000); assert.equal(Math.round(c.won), 400); }
 CASH.forEach((_, i) => assert.ok(cashSvg(i).startsWith('<svg') && !/NaN|undefined/.test(cashSvg(i))));
 assert.deepEqual([0, 9999, 1e4, 29999, 3e4, 999999, 1e6, 5e6].map(w => pigOf(w).i), [0, 0, 1, 1, 2, 6, 7, 7]);
 assert.deepEqual([pigOf(26550).next, pigOf(26550).left, pigOf(1e6).next, pigOf(1e6).p], ['목도리', 3450, '', 1]);
