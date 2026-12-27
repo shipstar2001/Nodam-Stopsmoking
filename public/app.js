@@ -10,14 +10,14 @@ import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from './charts.js';
 import { pastOf, moneyPoints } from './totals.js';
-import { GROW, sproutOf, sproutSvg, coinsOf, coin, stackSvg, STACK, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
+import { GROW, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, pieces, pileSvg, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
 import { backdrop, can, drop, guestOf, guestSvg, paintSky, spark } from './garden.js';
 import { LETTER_DAYS, STARTS, arrived, daysLeft, freeDays as freeLetters, letterOf, letterTimes, normLetters, openAt as letterOpenAt, readOnes, waiting } from './letters.js';
 import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.5.2';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -205,18 +205,19 @@ function openSprout() {
   $('#sgAll').innerHTML = growRow(GROW, g.i, x => sproutSvg(x[0]), x => x[0] ? x[0] + '일' : '시작');
   openOv('#sproutSheet');
 }
-// 저금통: 안 피운 담배 한 개비가 동전 하나. 누르면 쌓인 동전이 저금통으로 들어가요
+// 저금통: 안 피운 담배만큼의 담뱃값이 지폐와 동전으로 쌓여요. 누르면 하나씩 저금통으로 들어가요
 const coins = () => coinsOf(unsmoked(), S.pig, saved(), perCig());
 function renderPig() {
   if (pigBusy) return; if (S.pig > unsmoked()) S.pig = unsmoked(); // 시작 시각이나 흡연량을 고쳐 줄었을 때
   const c = coins(), g = pigOf(c.inside), e = el(), rest = S.perDay ? (curCigs() + 1) / S.perDay * DAY - e : 0;
-  const key = [g.i, Math.round(g.p * 9), Math.min(STACK, c.n), c.n].join(), o = $('#pigBox');
-  if (o.__k !== key) { o.__k = key; o.innerHTML = stackSvg(c.n) + pigArt(g.i, g.p) + (c.n ? '<span class="bub c">' + coin + '<b>' + (c.n > 999 ? '999+' : c.n) + '</b></span>' : ''); }
-  put('#pigCard', '<b id="pigWon">' + esc(won(c.inside)) + '</b><small>' + (g.next ? g.next + '까지 ' + won(g.left) : '안 쓴 담뱃값') + '</small>' + wgBar('pgBar', g.p) + '<button class="wg-go coin' + (c.n ? '' : ' off') + '" data-act="coins">' + (c.n ? '동전 ' + num(c.n) + '개 넣기' : left(rest) + ' 뒤 +1개') + '</button>');
+  const key = [g.i, Math.round(g.p * 6), c.inside > 0, Math.round(c.won)].join(), o = $('#pigBox');
+  if (o.__k !== key) { o.__k = key; o.innerHTML = pileSvg(pieces(c.won)) + pigArt(g.i, g.p) + (c.won ? '<span class="bub c"><b>' + won(c.won) + '</b></span>' : ''); o.setAttribute('aria-label', c.won ? '저금통에 ' + won(c.won) + ' 넣기' : '저금통'); }
+  put('#pigCard', '<b id="pigWon">' + esc(won(c.inside)) + '</b><small>' + (g.next ? g.next + '까지 ' + won(g.left) : '안 쓴 담뱃값') + '</small>' + wgBar('pgBar', g.p) + '<button class="wg-go coin' + (c.won ? '' : ' off') + '" data-act="coins">' + (c.won ? won(c.won) + ' 넣기' : perCig() ? left(rest).replace(/시간 .*/, '시간') + ' 뒤 +' + won(perCig()) : '저금통 보기') + '</button>');
 }
 function openPig() {
   const c = coins(), g = pigOf(c.inside);
   $('#pgArt').innerHTML = pigArt(g.i, g.p); $('#pgT').textContent = won(c.inside); $('#pgSub').textContent = '안 쓴 담뱃값이에요. 실제 돈은 들어 있지 않아요.';
+  $('#pgCash').innerHTML = cashOf(c.inside).map(([i, n]) => '<li aria-label="' + CASH[i][2] + (CASH[i][1] ? ' 지폐 ' : ' 동전 ') + n + (CASH[i][1] ? '장' : '개') + '">' + cashSvg(i) + '<b>×' + num(n) + '</b></li>').join('');
   $('#pgNext').innerHTML = nextBar(g.next, won(g.left) + ' 남음', g.p);
   $('#pgAll').innerHTML = growRow(PIGS, g.i, (x, k) => pigArt(k, k <= g.i ? .6 : 0), x => x[0] ? (x[0] / 1e4) + '만 원' : '시작');
   openOv('#pigSheet');
@@ -262,7 +263,7 @@ async function growPlant(from) {
 }
 const hasEnd = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0; };
 async function dropCoins() {
-  if (pigBusy) return; const c = coins(); if (!c.n) { hop(); return openPig(); }
+  if (pigBusy) return; const c = coins(); if (!c.won) { hop(); return openPig(); }
   // 화면이 닫혀도 기록이 남게 먼저 저장하고 움직임을 보여 줘요
   const g0 = pigOf(c.inside), all = c.inside + c.won, g = pigOf(all), up = g.i > g0.i;
   S.pig = unsmoked(); save(true); track('coin_drop');
@@ -270,18 +271,21 @@ async function dropCoins() {
   pigBusy = true; const go = $('#pigCard .wg-go'); go.classList.add('off');
   try {
     await showGarden();
-    const box = $('#pigBox'), pig = box.querySelector('.pig'), n = Math.min(14, c.n), b = box.querySelector('.bub'); if (b) b.remove(); pig.classList.add('happy');
-    const [x0, y1] = spot(box.querySelector('.stack-c'), .5, .8), [sx, sy] = spot(pig, .435, .31), gap = 95, heap = pig.querySelector('.heap'), t0 = performance.now(), T = n * gap + 460;
-    const count = () => { if (!pigBusy) return; const p = Math.max(0, Math.min(1, (performance.now() - t0 - 400) / (T - 400))); $('#pigWon').textContent = won(c.inside + c.won * p); if (p < 1) requestAnimationFrame(count); }; count();
-    for (let i = 0; i < n; i++) {
-      const y0 = y1 - Math.max(0, Math.min(STACK, n) - 1 - i) * 5.6, dx = sx - x0, dy = sy - y0, peak = Math.min(y0, sy) - 46 - Math.random() * 18 - y0;
-      const a = fly(coin, 'cn', x0, y0, [{ transform: 'scale(.8)', opacity: 0 }, { opacity: 1, offset: .03 }, { transform: 'translate(' + dx * .45 + 'px,' + peak + 'px) scale(1.25) rotateY(360deg)', offset: .5, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: 'translate(' + dx + 'px,' + (dy - 6) + 'px) scale(.85) rotateY(720deg)', opacity: 1, offset: .92 }, { transform: 'translate(' + dx + 'px,' + (dy + 8) + 'px) scale(.4) rotateY(720deg)', opacity: 0 }], { duration: 620, delay: i * gap });
-      setTimeout(() => { const s = box.querySelector('.stack-c'); if (s) s.outerHTML = stackSvg(Math.max(0, Math.min(STACK, n - 1 - i))); }, i * gap + 20);
+    const box = $('#pigBox'), pig = box.querySelector('.pig'), list = pieces(c.won), n = list.length, b = box.querySelector('.bub'); if (b) b.remove(); pig.classList.add('happy');
+    const [sx, sy] = spot(pig, .435, .325), gap = 130, heap = pig.querySelector('.heap'), t0 = performance.now(), T = n * gap + 640;
+    const count = () => { if (!pigBusy) return; const p = Math.max(0, Math.min(1, (performance.now() - t0 - 560) / (T - 560))); $('#pigWon').textContent = won(c.inside + c.won * p); if (p < 1) requestAnimationFrame(count); }; count();
+    // 큰돈부터 하나씩 들려서 구멍 위에 섰다가 아래로 쏙 들어가요. 지폐는 접혀서 들어가요.
+    list.forEach((k, i) => {
+      const m = box.querySelector('.pc[data-k="' + i + '"]'), r = m.getBoundingClientRect(), [x, y] = spot(m, .5, .5), bill = CASH[k][1], dx = sx - x, h = bill ? r.width * .48 : r.height, dy = sy - y - h / 2, o = i * gap, wob = i % 2 ? 9 : -9;
+      const thin = bill ? 'scale(' + (17 / r.width).toFixed(3) + ',1)' : 'scale(.34,1)';
+      const a = fly(cashSvg(k), 'mny', x, y, [{ transform: 'rotate(0)', opacity: 0, clipPath: 'inset(-4px)' }, { transform: 'rotate(0)', opacity: 1, offset: .02, clipPath: 'inset(-4px)' }, { transform: 'translate(' + dx * .5 + 'px,' + (Math.min(0, dy) - 40) + 'px) rotate(' + wob + 'deg) scale(1.16)', opacity: 1, offset: .46, clipPath: 'inset(-4px)', easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'translate(' + dx + 'px,' + (dy - 5) + 'px) ' + thin, opacity: 1, offset: .76, clipPath: 'inset(-4px)', easing: 'ease-in' }, { transform: 'translate(' + dx + 'px,' + (dy + h) + 'px) ' + thin, opacity: 1, clipPath: 'inset(-4px -4px 100% -4px)' }], { duration: 760, delay: o });
+      const e = a.effect.target; e.style.cssText += ';width:' + r.width + 'px;height:' + r.height + 'px;margin:' + -r.height / 2 + 'px 0 0 ' + -r.width / 2 + 'px';
+      setTimeout(() => { m.style.visibility = 'hidden'; }, o + 20);
       a.finished.then(() => {
-        if (i % 3 === 0) PLATFORM.tap(); if (heap) heap.innerHTML = heapSvg(up ? g0.p + (1 - g0.p) * (i + 1) / n : g0.p + (g.p - g0.p) * (i + 1) / n);
+        if (i % 2 === 0) PLATFORM.tap(); if (heap) heap.innerHTML = heapSvg(up ? g0.p + (1 - g0.p) * (i + 1) / n : g0.p + (g.p - g0.p) * (i + 1) / n);
         pig.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(1.09,.9)' }, { transform: 'translateY(-5px) scale(.96,1.05)' }, { transform: 'none' }], { duration: 190 });
       }).catch(() => { });
-    }
+    });
     barTo('#pgBar', g0.p, up ? 1 : g.p, T);
     await wait(T + 120);
     const [px, py] = spot(pig, .5, .5); burst(px, py, 16, 88); rise('+' + won(c.won), px, py - 62); hop();

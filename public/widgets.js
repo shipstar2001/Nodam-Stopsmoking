@@ -47,15 +47,41 @@ export function sproutSvg(days) {
 }
 
 /* ---------- 저금통 ---------- */
-// 안 피운 담배 한 개비가 동전 하나. put은 저금통에 이미 넣은 개비 수예요.
+// 안 피운 담배만큼의 담뱃값. put은 저금통에 이미 넣은 개비 수, n은 아직 넣지 않은 개비 수예요.
 export function coinsOf(unsmoked, put, saved, perCig) {
   const n = Math.max(0, unsmoked - Math.max(0, put || 0)), won = Math.min(saved, n * perCig);
   return { n, won, inside: saved - won };
 }
-export const STACK = 8; // 쌓아 보여 주는 동전은 여덟 개까지
-export const coin = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e79a10"/><circle cx="12" cy="12" r="8.6" fill="#ffc53d"/><path d="M8 9.6l1.7 5L12 9.6l2.3 5 1.7-5M7.6 12h8.8" fill="none" stroke="#a96a00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const FLAT = '<ellipse cx="0" cy="3" rx="11" ry="4.4" fill="#d98c0a"/><ellipse cx="0" cy="0" rx="11" ry="4.4" fill="#ffc53d"/><ellipse cx="0" cy="0" rx="7.4" ry="2.6" fill="none" stroke="#e79a10"/>';
-export const stackSvg = n => '<svg viewBox="0 0 26 54" class="stack-c" aria-hidden="true"><ellipse cx="13" cy="47" rx="11" ry="4.6" fill="none" stroke="#e79a10" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="3 2.6"/>' + Array.from({ length: Math.min(STACK, n) }, (_, i) => '<g transform="translate(' + (13 + [0, 1, -1, .6][i % 4]) + ' ' + (46 - i * 5.4) + ')">' + FLAT + '</g>').join('') + '</svg>';
+/* 돈 그림. 실제 화폐의 색과 크기 차례, 금액만 따르고 무늬는 새로 그렸어요. 초상과 한국은행 도안은 쓰지 않아요. */
+// [금액, 지폐인지, 이름, 바탕, 밝은 바탕, 글자, 동전 지름]
+export const CASH = [[50000, 1, '오만원', '#f0c95a', '#fbe7a6', '#7d5a08'], [10000, 1, '만원', '#7fc592', '#cdebd2', '#1f6a3a'], [5000, 1, '오천원', '#f0a878', '#fbdcc4', '#98481a'], [1000, 1, '천원', '#86aede', '#d2e3f6', '#2c5b96'],
+  [500, 0, '500원', '#a9b2bf', '#e6eaf0', '#4a5462', 26], [100, 0, '100원', '#a9b2bf', '#e6eaf0', '#4a5462', 23.5], [50, 0, '50원', '#b3bac5', '#eceff3', '#566070', 21], [10, 0, '10원', '#bd7d50', '#ebbd97', '#75421d', 18.5]];
+// 금액을 큰 단위부터 나눠요. [[단위 번호, 장수], …]. 10원보다 작은 돈은 그림에서 빠져요.
+export function cashOf(won) { let r = Math.max(0, Math.round(won)); return CASH.map((c, i) => { const n = Math.floor(r / c[0]); r -= n * c[0]; return [i, n]; }).filter(x => x[1]); }
+// 쌓아 보여 줄 만큼만: 지폐 네 장, 동전 여섯 개까지. 금액은 글자로 정확히 적어요.
+export function pieces(won) {
+  const all = cashOf(won).flatMap(([i, n]) => Array(Math.min(n, 6)).fill(i)), k = [...all.filter(i => CASH[i][1]).slice(0, 4), ...all.filter(i => !CASH[i][1]).slice(0, 6)];
+  return k.length || !(won > 0) ? k : [7];
+}
+const FONT = ' font-family="-apple-system,Pretendard Variable,Pretendard,sans-serif" font-weight="800" text-anchor="middle"';
+function face(i) {
+  const [v, bill, name, a, b, c, d] = CASH[i];
+  if (!bill) return '<circle r="' + d / 2 + '" fill="' + a + '"/><circle r="' + (d / 2 - 1.7) + '" fill="' + b + '"/><circle r="' + (d / 2 - 2.9) + '" fill="none" stroke="' + a + '" stroke-width=".8" stroke-dasharray=".8 1.3"/><text y="' + f(d * .135) + '" font-size="' + f(v < 100 ? d * .43 : d * .385) + '" letter-spacing="-.4" fill="' + c + '"' + FONT + '>' + v + '</text>';
+  return '<rect x="-34" y="-16" width="68" height="32" rx="2.4" fill="' + a + '"/><rect x="-31.5" y="-13.5" width="63" height="27" rx="1.4" fill="' + b + '"/><path d="M-31.5 6Q-20-4-8 5T14 4 31.500 6V12.100q0 1.400-1.400 1.400H-30.100q-1.400 0-1.400-1.400Z" fill="' + a + '" fill-opacity=".45"/>' +
+    '<circle cx="19.500" r="9.400" fill="' + a + '"/><circle cx="19.500" r="7.800" fill="' + b + '"/><path d="M19.500 5V-1M19.500 0q-5.500 0-5.500-4.800 5.500 0 5.500 4.800ZM19.500 1.500q0-4.600 5-4.600 0 4.600-5 4.600Z" fill="' + c + '" stroke="' + c + '" stroke-width="1" stroke-linejoin="round"/>' +
+    '<text x="-10.500" y="1.800" font-size="' + (v > 9999 ? 11.8 : 13.5) + '" letter-spacing="-.5" fill="' + c + '"' + FONT + '>' + v + '</text><text x="-10.500" y="10.800" font-size="7" fill="' + c + '"' + FONT + '>' + name + '</text>';
+}
+// 하나만 그릴 때
+export const cashSvg = i => { const d = CASH[i][6]; return '<svg viewBox="' + (d ? [-d / 2, -d / 2, d, d] : [-34, -16, 68, 32]).join(' ') + '" aria-hidden="true">' + face(i) + '</svg>'; };
+// 저금통 옆에 쌓인 돈: 뒤에는 지폐, 앞에는 동전
+export function pileSvg(list) {
+  const bills = list.filter(i => CASH[i][1]), cs = list.filter(i => !CASH[i][1]), front = cs.slice(0, 3), back = cs.slice(3), up = back.length ? 36 : cs.length ? 21 : 4, w = (front.length - 1) * 22;
+  const g = (k, x, y, r, i) => '<g class="pc" data-k="' + k + '" transform="translate(' + f(x) + ' ' + f(y) + ') rotate(' + r + ')">' + face(i) + '</g>', o = [];
+  bills.forEach((i, k) => o.push(g(k, 36 + [0, 1.6, -1.2, .8][k], 100 - up - 16 - (bills.length - 1 - k) * 9, [-1.5, 1.5, -2, 1][k], i)));
+  back.forEach((i, k) => o.push(g(bills.length + 3 + k, 36 - (back.length - 1) * 11 + k * 22, 100 - 17.5 - CASH[i][6] / 2, 0, i)));
+  front.forEach((i, k) => o.push(g(bills.length + k, 36 - w / 2 + k * 22, 100 - CASH[i][6] / 2, 0, i)));
+  return '<svg viewBox="0 0 72 102" class="pile" aria-hidden="true"><ellipse cx="36" cy="99" rx="' + (list.length ? 31 : 22) + '" ry="3.200" fill="#06251f" fill-opacity=".14"/>' + o.join('') + '</svg>';
+}
 
 // 넣은 돈이 이만큼 되면 저금통이 하나씩 꾸며져요. 피웠다고 줄어들지 않아요.
 export const PIGS = [[0, '저금통'], [1e4, '리본'], [3e4, '목도리'], [7e4, '밀짚모자'], [15e4, '선글라스'], [3e5, '왕관'], [5e5, '날개'], [1e6, '황금 돼지']];
@@ -65,10 +91,11 @@ export function pigOf(won) {
   return { i, name: PIGS[i][1], next: nx ? nx[1] : '', left: nx ? nx[0] - w : 0, p: nx ? w / nx[0] : 1 };
 }
 let uid = 0;
-// 배의 둥근 창으로 보이는 동전. level은 0~1
+// 배의 둥근 창으로 보이는 돈: 은색과 구리색 동전, 그 위에 접힌 지폐. level은 0~1
 export function heapSvg(level) {
-  const n = level <= 0 ? 0 : Math.max(1, Math.round(level * 9)); let h = '';
-  for (let r = 0; r < n; r++) for (let k = 0; k < 4; k++) h += '<g transform="translate(' + f(33 + k * 13 + (r % 2 ? 6.5 : 0)) + ' ' + f(74 - r * 4.4) + ')"><ellipse cy="1.8" rx="7.6" ry="3.2" fill="#d98c0a"/><ellipse rx="7.6" ry="3.2" fill="#ffc53d"/><ellipse rx="4.8" ry="1.8" fill="none" stroke="#e79a10" stroke-width=".9"/></g>';
+  const n = level <= 0 ? 0 : Math.min(7, 1 + Math.round(level * 6)), top = 71.5 - (n - 1) * 4.4; let h = '';
+  if (n > 2) for (const [x, r, i] of [[42, -24, 3], [60, 20, 1], [52, -4, 2]].slice(0, n > 4 ? 3 : 2)) h += '<g transform="translate(' + x + ' ' + f(top - 4) + ') rotate(' + r + ')"><rect x="-7" y="-9" width="14" height="18" rx="1.4" fill="' + CASH[i][3] + '"/><rect x="-5.200" y="-7.200" width="10.400" height="14.400" rx=".8" fill="' + CASH[i][4] + '"/><circle r="2.800" cy="-1.500" fill="' + CASH[i][3] + '"/></g>';
+  for (let r = 0; r < n; r++) for (let k = 0; k < 4; k++) { const c = (r * 3 + k * 5) % 7 === 2 ? ['#a5683d', '#e0aa80', '#bd7d50'] : ['#939dab', '#e3e8ee', '#a9b2bf']; h += '<g transform="translate(' + f(33 + k * 13 + (r % 2 ? 6.5 : 0)) + ' ' + f(71.5 - r * 4.4) + ')"><ellipse cy="1.8" rx="7.6" ry="3.2" fill="' + c[0] + '"/><ellipse rx="7.6" ry="3.2" fill="' + c[1] + '"/><ellipse rx="4.8" ry="1.8" fill="none" stroke="' + c[2] + '" stroke-width=".9"/></g>'; }
   return h;
 }
 export function pigArt(i, level) {

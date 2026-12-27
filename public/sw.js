@@ -1,6 +1,6 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v2.5.1';
+const VERSION = 'v2.5.2';
 const CACHE = 'quit-' + VERSION;
 const ASSETS = [
   '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/ladder.js', '/rewards.js', '/quests.js', '/alarms.js', '/tasks.js', '/charts.js', '/icons.js', '/names.js', '/totals.js', '/widgets.js', '/garden.js', '/letters.js', '/weekly.js', '/tour.js', '/platform.js', '/manifest.webmanifest?v=4',

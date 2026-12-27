@@ -1,7 +1,7 @@
 // 총 기록, 새싹, 저금통 계산 점검: node scripts/test-totals.mjs
 import assert from 'node:assert/strict';
 import { cigsIn, pastOf, moneyPoints } from '../public/totals.js';
-import { GROW, FULL, sproutOf, sproutSvg, coinsOf, stackSvg, STACK, PIGS, pigOf, pigArt, heapSvg, coin } from '../public/widgets.js';
+import { GROW, FULL, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, pieces, pileSvg, PIGS, pigOf, pigArt, heapSvg } from '../public/widgets.js';
 import { moneyModel, moneyChart } from '../public/charts.js';
 import { potOf } from '../public/ladder.js';
 import { TOUR } from '../public/tour.js';
@@ -41,8 +41,12 @@ assert.equal(GROW.length, 7); assert.equal(FULL, 600); assert.equal(sproutOf(599
 // 저금통: 넣은 돈 + 안 넣은 돈 = 지킨 돈
 for (const [u, put, s] of [[142, 118, 31950], [142, 0, 31950], [142, 142, 31950], [10, 50, 2250], [0, 0, 0], [30, undefined, 6750]]) { const c = coinsOf(u, put, s, 225); assert.equal(c.won + c.inside, s); assert.ok(c.n >= 0 && c.won >= 0 && c.inside >= 0); }
 assert.equal(coinsOf(142, 118, 31950, 225).n, 24); assert.equal(coinsOf(142, 0, 31950, 225).inside, 0);
-assert.equal(stackSvg(3).match(/<g /g).length, 3); assert.equal(stackSvg(999).match(/<g /g).length, STACK); assert.ok(!stackSvg(0).includes('<g '));
-assert.ok(coin.startsWith('<svg'));
+// 돈 그림: 큰 단위부터 나눈 합이 금액과 같고(10원 미만만 빠짐), 쌓인 그림은 지폐 네 장, 동전 여섯 개까지
+for (const w of [0, 5, 9, 10, 225, 1575, 5400, 9950, 31950, 88880, 1234567]) { const c = cashOf(w), sum = c.reduce((a, [i, n]) => a + CASH[i][0] * n, 0); assert.equal(sum, w - w % 10); assert.ok(c.every(([i, n]) => n > 0 && (i === 0 || n * CASH[i][0] < CASH[i - 1][0]))); }
+assert.deepEqual(cashOf(5400).map(([i, n]) => CASH[i][2] + n), ['오천원1', '100원4']);
+for (const w of [225, 5400, 31950, 99990, 5e6]) { const k = pieces(w), b = k.filter(i => CASH[i][1]); assert.ok(b.length <= 4 && k.length - b.length <= 6 && k.length > 0); assert.equal(pileSvg(k).match(/class="pc"/g).length, k.length); k.forEach((_, i) => assert.ok(pileSvg(k).includes('data-k="' + i + '"'))); assert.ok(!/NaN|undefined/.test(pileSvg(k))); }
+assert.deepEqual([pieces(0), pieces(4)], [[], [7]]); assert.ok(!pileSvg([]).includes('class="pc"'));
+CASH.forEach((_, i) => assert.ok(cashSvg(i).startsWith('<svg') && !/NaN|undefined/.test(cashSvg(i))));
 assert.deepEqual([0, 9999, 1e4, 29999, 3e4, 999999, 1e6, 5e6].map(w => pigOf(w).i), [0, 0, 1, 1, 2, 6, 7, 7]);
 assert.deepEqual([pigOf(26550).next, pigOf(26550).left, pigOf(1e6).next, pigOf(1e6).p], ['목도리', 3450, '', 1]);
 PIGS.forEach((p, i) => { const s = pigArt(i, pigOf(p[0]).p); assert.ok(s.startsWith('<svg') && !/NaN|undefined/.test(s), p[1]); });
