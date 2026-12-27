@@ -45,7 +45,8 @@
   <main id="app" hidden>
     <!-- 오늘 -->
     <div class="view" data-view="home">
-      <div class="lt"><p id="today"></p><h1>오늘</h1></div>
+      <div class="lt day-t"><h1 id="today"></h1><time id="nowT" aria-label="현재 시각"></time></div>
+      <button class="card cheer" id="vowCard" data-act="cheerNext" hidden></button>
       <section class="card garden" id="garden">
         <div class="sky" id="sky">
           <div id="back"></div>
@@ -57,6 +58,7 @@
           </div>
           <div class="fx" id="fx" aria-hidden="true"></div>
         </div>
+        <button class="lvbar" id="lvBar" data-act="goQuest"></button>
         <div class="duo"><div class="wg" id="sproutCard"></div><div class="wg" id="pigCard"></div></div>
       </section>
       <button class="sos-btn" id="sosBtn" data-act="sos">지금 피우고 싶어요</button>
@@ -71,7 +73,6 @@
       <section class="group todo-card" id="todoCard" hidden></section>
       <section class="card nav-card ask" id="alarmAsk" hidden></section>
       <section class="group hlist" id="homeList"></section>
-      <section class="card cheer" id="vowCard" hidden></section>
     </div>
 
     <!-- 보상 -->
@@ -213,9 +214,9 @@
 </div></div>
 
 <div class="ov" id="cheerSheet" hidden role="dialog" aria-modal="true" aria-labelledby="chT"><div class="ov-in">
-  <div class="ov-top"><span></span><b id="chT">응원</b><button class="done" data-act="close" data-ov="#cheerSheet">완료</button></div>
+  <div class="ov-top"><span></span><b id="chT">동기부여 문구</b><button class="done" data-act="close" data-ov="#cheerSheet">완료</button></div>
   <div class="segm" id="chSeg" role="tablist"></div>
-  <div class="chips" id="chTone"></div>
+  <div class="tones" id="chTone" role="radiogroup" aria-label="문구의 맛"></div>
   <div id="chBody"></div>
 </div></div>
 
@@ -353,7 +354,7 @@
       <label class="row"><span class="rt">주간 리포트<small>월요일 오전 9시</small></span><input type="checkbox" class="sw" id="n_week"></label>
       <label class="row"><span class="rt">안부<small>이틀 넘게 안 열었을 때</small></span><input type="checkbox" class="sw" id="n_nudge"></label>
       <label class="row"><span class="rt">내 다짐 넣기<small>이유·남긴 말·보상·서약이 알림 서버에 저장돼요</small></span><input type="checkbox" class="sw" id="n_vows"></label>
-      <label class="row"><span>말투</span><select id="n_tone" class="mini"><option value="mix">섞어서</option><option value="warm">다정하게</option><option value="firm">단호하게</option><option value="fun">가볍게</option></select></label>
+      <label class="row"><span>문구의 맛</span><select id="n_tone" class="mini"><option value="hot">매운맛</option><option value="mid">중간맛</option><option value="mild">순한맛</option></select></label>
     </div>
     <button class="btn wide tinted" data-act="notifyTest">테스트 알림 보내기</button>
   </div>
@@ -393,8 +394,8 @@
 </div></div>
 
 <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="trT" aria-describedby="trD"><div class="tr-hole" id="trHole"></div><div class="tr-box" id="trBox">
-  <h2 id="trT"></h2><p id="trD"></p>
-  <div class="tr-foot"><span class="tr-n" id="trN" role="img"></span><button class="tr-skip" data-act="tourSkip">건너뛰기</button><button class="btn small pri" id="trGo" data-act="tourNext">다음</button></div>
+  <div class="tr-n" id="trN" role="img"><i></i></div><h2 id="trT"></h2><p id="trD"></p>
+  <div class="tr-foot"><button class="tr-skip" data-act="tourSkip">건너뛰기</button><button class="tr-skip" id="trPrev" data-act="tourPrev">이전</button><button class="btn small pri" id="trGo" data-act="tourNext">다음</button></div>
 </div></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

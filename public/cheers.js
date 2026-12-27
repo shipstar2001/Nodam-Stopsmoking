@@ -3,41 +3,15 @@
 import { STAGES, DAY, HOUR, won, savedAt } from './stages.js';
 import { BUYS, canBuy, nextBuy, buyLabel } from './buys.js';
 import { rewardProgress } from './ladder.js';
+import { toneLines } from './lines.js';
 
 export const CHEER_CATS = { money: '아낀 돈', body: '몸의 회복', time: '쌓인 시간', vow: '나의 다짐', cope: '버티는 요령', cheer: '응원' };
-export const TONES = { mix: '섞어서', warm: '다정하게', firm: '단호하게', fun: '가볍게' };
 
 const num = n => Math.floor(n).toLocaleString('ko-KR');
 // 받침에 따라 조사 고르기: josa('치킨 1마리', '이', '가')
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
 const leftText = ms => ms >= 60 * DAY ? Math.round(ms / (30 * DAY)) + '개월' : ms >= DAY ? Math.ceil(ms / DAY) + '일' : Math.max(1, Math.ceil(ms / HOUR)) + '시간';
 const DAY_MARKS = [3, 7, 14, 30, 50, 100, 200, 365, 500, 730, 1000];
-
-// 말투가 있는 일반 응원(조건 w: 그때만 씀, 경과 ms 기준)
-const GENERIC = [
-  ['w1', 'warm', '오늘 하루도 담배 없이 지나가고 있어요. 그거면 충분해요.'],
-  ['w2', 'warm', '힘든 날이어도 0개비로 끝내면 그날은 이긴 날이에요.'],
-  ['w3', 'warm', '흔들리는 건 실패가 아니에요. 버티고 있다는 뜻이에요.'],
-  ['w4', 'warm', '지금 이 순간에도 몸은 조용히 회복하고 있어요.'],
-  ['w5', 'warm', '오늘 버틴 만큼 내일은 조금 더 쉬워져요.'],
-  ['w6', 'warm', '스스로에게 고맙다고 한 번 말해 줘요. 정말 잘하고 있어요.'],
-  ['w7', 'warm', '완벽하지 않아도 괜찮아요. 오늘 한 개비만 안 피우면 돼요.'],
-  ['i1', 'warm', '나는 담배를 참는 사람이 아니라, 피우지 않는 사람이에요.'],
-  ['i2', 'firm', '비흡연자는 "한 대만"을 고민하지 않아요. 그냥 안 피워요.'],
-  ['i3', 'fun', '"담배 피우세요?" "아뇨, 안 피워요." 연습해 둬요.'],
-  ['f1', 'firm', '한 개비는 한 개비로 끝나지 않아요. 오늘도 0개비.'],
-  ['f2', 'firm', '담배는 스트레스를 풀어 주지 않아요. 금단을 잠깐 멈춰 줄 뿐이에요.'],
-  ['f3', 'firm', '"딱 한 대만"은 니코틴이 하는 말이에요. 내 말이 아니에요.'],
-  ['f4', 'firm', '피울 이유는 매일 새로 생겨요. 안 피울 이유는 이미 정했어요.'],
-  ['f5', 'firm', '갈망은 명령이 아니라 신호예요. 따르지 않아도 돼요.'],
-  ['f6', 'firm', '여기서 한 대 피우면 이어 온 날이 끊겨요. 오늘도 0개비.', 3 * DAY],
-  ['u1', 'fun', '라이터 없는 주머니, 생각보다 가볍죠?'],
-  ['u2', 'fun', '담배 냄새 대신 섬유유연제 냄새 나는 사람이 되는 중이에요.'],
-  ['u3', 'fun', '편의점 계산대에서 "담배 주세요" 안 하는 사람, 바로 나예요.'],
-  ['u4', 'fun', '오늘의 미션: 아무것도 안 피우기. 난이도: 할 만함.'],
-  ['u5', 'fun', '흡연 구역 앞을 그냥 지나가는 사람, 멋있어요.'],
-  ['u6', 'fun', '계단 오를 때 숨이 덜 찬다면 기분 탓이 아니에요.', 14 * DAY]
-];
 
 // 갈망을 넘기는 방법(NCI·NHS 안내 내용을 짧게)
 const COPE = [
@@ -58,17 +32,26 @@ const VOW_FORMS = [
   r => `흔들릴 땐 이걸 떠올려요. ${r}`
 ];
 
-// ctx: { e(경과 ms), perDay, price, perPack, pastN, pastWon, vows, tone, resisted, logged, now }
-// 반환: [{ id, cat, text, tone }]  (tone '' = 말투 없는 사실 문구)
+// 고른 맛의 문구들(lines.js)에 내 기록을 끼워요. 앱의 오늘 탭은 이것만 써요.
+export function flavorPool(ctx) {
+  const e = Number(ctx.e) || 0, D = e < 0 ? -1 : Math.floor(e / DAY), cur = savedAt(Math.max(0, e), ctx.perDay, ctx.price, ctx.perPack), v = ctx.vows || {}, why = (v.reasons || []).filter(Boolean);
+  const n = cur.n + (Number(ctx.pastN) || 0), money = cur.money + (Number(ctx.pastWon) || 0), ds = (Number(ctx.perDay) || 0) * (Number(ctx.price) || 0) / (Number(ctx.perPack) || 20), mk = DAY_MARKS.find(d => d > e / DAY), b = canBuy(money, 1)[0];
+  return toneLines(ctx.tone, {
+    D, day: D + 1, M: money >= 1000 ? won(money) : '', day1: ds > 0 ? won(ds) : '', yr: ds > 0 ? won(ds * 365) : '', pack: Number(ctx.price) > 0 ? won(ctx.price) : '', N: n >= 5 ? num(n) : '', buy: b ? buyLabel(b) : '',
+    mk: D >= 0 && mk || 0, mkLeft: mk ? Math.ceil(mk - e / DAY) : 0, logged: ctx.logged > 1 && ctx.resisted > 1 ? num(ctx.logged) : '', resisted: ctx.resisted > 1 ? num(ctx.resisted) : '', coins: !!ctx.coins, why: why.length ? why[Math.max(0, D) % why.length] : '', note: v.note || ''
+  }, ctx.hour, ctx.wd);
+}
+
+// ctx: { e(경과 ms), perDay, price, perPack, pastN, pastWon, vows, tone, resisted, logged, now, hour, wd }
+// 반환: [{ id, cat, text, tone }]  (tone '' = 맛이 없는 사실 문구)
 export function cheerPool(ctx) {
   const e = Math.max(0, Number(ctx.e) || 0), now = Number(ctx.now) || Date.now();
-  const tone = TONES[ctx.tone] ? ctx.tone : 'mix';
   // 지난 도전에서 안 피운 개비와 지킨 돈(pastN, pastWon)도 합쳐요
   const cur = savedAt(e, ctx.perDay, ctx.price, ctx.perPack), n = cur.n + (Number(ctx.pastN) || 0), money = cur.money + (Number(ctx.pastWon) || 0);
   const ds = (Number(ctx.perDay) || 0) * (Number(ctx.price) || 0) / (Number(ctx.perPack) || 20);
   const day = Math.floor(e / DAY) + 1, pack = Number(ctx.perPack) || 20;
   const out = [];
-  const add = (id, cat, text, t = '') => out.push({ id, cat, text, tone: t });
+  const add = (id, cat, text) => out.push({ id, cat, text, tone: '' });
 
   // 아낀 돈: 지금 살 수 있는 것, 다음 목표, 1년 뒤
   if (money > 0) {
@@ -136,8 +119,8 @@ export function cheerPool(ctx) {
   // 버티는 요령
   for (const [id, text, from = 0, until = Infinity] of COPE) if (e >= from && e < until) add('cope-' + id, 'cope', text);
 
-  // 말투 있는 응원
-  for (const [id, t, text, from = 0] of GENERIC) if (e >= from && (tone === 'mix' || tone === t)) add('cheer-' + id, 'cheer', text, t);
+  // 고른 맛의 문구
+  out.push(...flavorPool(ctx));
 
   return out;
 }
@@ -149,8 +132,10 @@ export function pickCheer(pool, recent = [], lastCat = '', rand = Math.random) {
   let cand = fresh.length ? fresh : pool;
   const cats = [...new Set(cand.map(c => c.cat))];
   const others = cats.filter(c => c !== lastCat);
-  const cat = (others.length ? others : cats)[Math.floor(rand() * (others.length || cats.length))];
+  // 응원은 문구가 가장 많아서 절반쯤 골라요. 다른 분류에서도 고른 맛의 문구를 더 자주 골라요.
+  const cat = others.includes('cheer') && rand() < .5 ? 'cheer' : (others.length ? others : cats)[Math.floor(rand() * (others.length || cats.length))];
   cand = cand.filter(c => c.cat === cat);
+  const own = cand.filter(c => c.tone); if (own.length && rand() < .6) cand = own;
   return cand[Math.floor(rand() * cand.length)];
 }
 

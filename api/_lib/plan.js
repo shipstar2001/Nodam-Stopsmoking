@@ -47,8 +47,8 @@ export function rewardState(sub, e) {
 
 // 이 구독자의 기록으로 만든 응원 문구들
 export function cheersFor(sub, now, catOnly) {
-  const p = sub.prefs || {};
-  const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, pastN: sub.pastN, pastWon: sub.pastWon, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now });
+  const p = sub.prefs || {}, lp = localParts(now, sub.tz);
+  const pool = cheerPool({ e: now - Number(sub.quitAt), perDay: sub.perDay, price: sub.price, perPack: sub.perPack, pastN: sub.pastN, pastWon: sub.pastWon, vows: p.vows !== false ? sub.vows : null, tone: p.tone, now, hour: lp.hour, wd: new Date(lp.date + 'T00:00:00Z').getUTCDay() });
   return catOnly ? pool.filter(c => c.cat === catOnly) : pool;
 }
 // 응원 알림은 밤 11시(하루 마무리), 오전 11시, 오후 5시로 고정. 첫 번째가 하루 요약 알림이에요.
@@ -90,7 +90,7 @@ export function plan(sub, now) {
     }
   }
 
-  // 2) 매일 체크인 + 응원: 내 기록으로 만든 문구 중 무작위로(최근 40개와 지난번 분류는 피해서)
+  // 2) 매일 체크인 + 응원: 내 기록으로 만든 문구 중 무작위로(최근 120개와 지난번 분류는 피해서)
   const hours = cheerHours(p);
   if (hours.includes(lp.hour) && away < AWAY) {
     const main = lp.hour === hours[0];
@@ -100,7 +100,7 @@ export function plan(sub, now) {
       const recent = Array.isArray(sub.cheerRecent) ? sub.cheerRecent : [];
       const c = pickCheer(cheersFor(sub, now), recent, sub.lastCheerCat || '');
       if (c) {
-        const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-40), lastCheerCat: c.cat };
+        const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-120), lastCheerCat: c.cat };
         if (main) patch.lastDaily = lp.date;
         const unchecked = main && sub.checkedDay !== lp.date ? '오늘 체크 아직이에요. ' : '';
         out.push({ tag: main ? 'daily' : 'cheer', title: main ? `비흡연자 ${day}일째 · ${won(m.money)} 아낌` : cheerTitle(c, day), body: unchecked + c.text, patch });

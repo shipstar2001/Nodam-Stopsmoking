@@ -139,11 +139,10 @@ assert.equal(plan({ ...s3, lastCheer: null }, Date.UTC(2026, 11, 30, 0, 5)).filt
 
 // 12) 말투 거르기, 조사, 금액별 목록
 const ctx = { e: 20 * DAY, perDay: 5, price: 4500, perPack: 20, vows, now: quitAt + 20 * DAY };
-const warm = cheerPool({ ...ctx, tone: 'warm' });
-assert.ok(warm.every(c => !c.tone || c.tone === 'warm'));
-const all = cheerPool({ ...ctx, tone: 'mix' });
+const warm = cheerPool({ ...ctx, tone: 'warm' }), all = cheerPool({ ...ctx, tone: 'mix' });
+assert.ok(warm.every(c => !c.tone || c.tone === 'mild') && all.every(c => !c.tone || c.tone === 'mid')); // 예전 말투로 저장된 구독도 맛으로 바꿔 읽어요
 for (const d of [0.5, 2, 4, 20, 100, 400]) { const ps = cheerPool({ ...ctx, e: d * DAY, tone: 'mix' }); assert.ok(!ps.some(c => /지금 몸에서는: 금단 증상이 가장 심한 때/.test(c.text)) || (d >= 1 && d < 3), d + '일: ' + ps.map(c => c.text).filter(t => /심한/.test(t))); }
-assert.ok(all.length > warm.length && all.length >= 40, 'pool ' + all.length);
+assert.ok(all.length >= 120, 'pool ' + all.length);
 assert.ok(!all.some(c => /마리이|잔이 됐|그릇이 됐/.test(c.text)), all.map(c => c.text).join('\n'));
 assert.equal(new Set(all.map(c => c.id)).size, all.length, 'id 중복');
 // 무작위: 같은 조건에서 여러 번 고르면 여러 문구가 나옴, 최근 것은 안 나옴

@@ -1,0 +1,33 @@
+// 동기부여 문구 점검: 맛마다 100개 넘게, 겹치지 않게, 한 바퀴를 돌기 전에는 되풀이하지 않게
+import assert from 'node:assert/strict';
+import { LINES, TONES, toneOf, toneLines, nextLine } from '../public/lines.js';
+import { flavorPool } from '../public/cheers.js';
+import { DAY } from '../public/stages.js';
+
+const all = [];
+for (const t in TONES) {
+  const L = Object.values(LINES[t]).flat(); assert.ok(L.length >= 120, t + ' ' + L.length); all.push(...L);
+  assert.deepEqual(Object.keys(LINES[t]), Object.keys(LINES.mid));
+}
+assert.equal(new Set(all).size, all.length, '맛끼리도 같은 문구가 없어야 해요');
+for (const x of all) { assert.ok(x.length <= 31, '두 줄을 넘어요: ' + x); assert.ok(!/바보|한심|멍청|죽|암에|패배자|의지박약|실패자/.test(x), x); }
+assert.deepEqual(['warm', 'firm', 'fun', 'mix', undefined, 'hot', 'toString'].map(toneOf), ['mild', 'hot', 'mid', 'mid', 'mid', 'hot', 'mid']);
+
+const ctx = { e: 20 * DAY, perDay: 10, price: 4500, perPack: 20, logged: 9, resisted: 7, vows: { reasons: ['숨차지 않게 뛰기'], note: '한 번만 더' }, hour: 12, wd: 1 };
+for (const tone in TONES) {
+  // 한 바퀴: 모두 한 번씩, 그다음 바퀴에도 방금 본 20개는 바로 나오지 않아요
+  const list = flavorPool({ ...ctx, tone }); assert.equal(new Set(list.map(x => x.id)).size, list.length); assert.ok(list.every(x => !/undefined|NaN|null|false/.test(x.text)), tone);
+  let seen = []; const got = []; for (let i = 0; i < list.length * 3; i++) { const r = nextLine(list, seen); seen = r.seen; got.push(r.line.id); }
+  assert.equal(new Set(got.slice(0, list.length)).size, list.length, tone + ' 첫 바퀴에 되풀이');
+  for (let i = 1; i < got.length; i++) assert.ok(!got.slice(Math.max(0, i - 20), i).includes(got[i]), tone + ' 최근 20개 안에서 되풀이');
+  // 맛을 바꿔도 다른 맛에서 본 기록은 남아요
+  const o = nextLine(flavorPool({ ...ctx, tone: tone === 'hot' ? 'mid' : 'hot' }), seen); assert.ok(o.seen.length === seen.length + 1);
+}
+// 때에 맞는 문구만
+const ids = o => toneLines('mid', { D: 20, ...o }, o.hour, o.wd).map(x => x.id.replace(/\d+$/, ''));
+assert.ok(ids({ hour: 23, wd: 3 }).includes('mid-night') && !ids({ hour: 23, wd: 3 }).some(x => /-(am|noon|pm|eve|mon|fri|end)$/.test(x)));
+assert.ok(ids({ hour: 3, wd: 6 }).includes('mid-end')); assert.ok(!ids({}).some(x => /-(am|noon|pm|eve|night|mon|fri|end)$/.test(x)));
+for (const [D, g] of [[0, 'd0'], [1, 'd1'], [3, 'd3'], [14, 'd1'], [100, 'd10'], [-1, '']]) assert.deepEqual([...new Set(ids({ D }).filter(x => /-d/.test(x)))].length, g ? 1 : 0, D + '일');
+// 돈이나 기록이 없어도 빈칸이 나오지 않아요
+for (const e of [-DAY, 0, .5 * DAY, 2 * DAY, 400 * DAY]) for (const tone in TONES) assert.ok(flavorPool({ e, perDay: 10, price: 0, perPack: 20, tone }).every(x => x.text && !/undefined|NaN|0원/.test(x.text)));
+console.log('ok: lines', Object.keys(TONES).map(t => TONES[t] + ' ' + Object.values(LINES[t]).flat().length).join(' · '));

@@ -2,6 +2,7 @@ import { idFor, getSub, putSub, countSubs } from './_lib/store.js';
 import { validSubscription, json, body } from './_lib/push.js';
 import { lastPassed } from './_lib/plan.js';
 import { cleanLetters } from '../public/letters.js';
+import { toneOf } from '../public/lines.js';
 import { cleanReminders, markReminders } from '../public/tasks.js';
 
 const MAX_SUBS = 10; // 개인용이라 기기 10대까지만
@@ -58,7 +59,7 @@ export async function POST(request) {
       week: prefs.week !== false,
       nudge: prefs.nudge !== false,
       vows: prefs.vows !== false,
-      tone: ['mix', 'warm', 'firm', 'fun'].includes(prefs.tone) ? prefs.tone : 'mix',
+      tone: toneOf(prefs.tone),
       cheers: [1, 2, 3].includes(prefs.cheers) ? prefs.cheers : 1,
       cheersOn: prefs.cheersOn !== false
     },
@@ -68,7 +69,7 @@ export async function POST(request) {
     lastDaily: prev ? prev.lastDaily : null,
     lastRisk: prev ? prev.lastRisk : null,
     lastCheer: prev ? prev.lastCheer || null : null,
-    cheerRecent: prev && Array.isArray(prev.cheerRecent) ? prev.cheerRecent.slice(-40) : [],
+    cheerRecent: prev && Array.isArray(prev.cheerRecent) ? prev.cheerRecent.slice(-120) : [],
     lastCheerCat: prev ? prev.lastCheerCat || '' : '',
     lastReward: prev ? prev.lastReward || null : null,
     letters: cleanLetters(b.letters),
