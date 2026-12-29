@@ -6,6 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { view, act, uidOf, validKey } from '../api/_lib/league.js';
 import { act as friends } from '../api/_lib/friends.js';
+import { act as rankAct, view as rankView, uidOf as rankUid } from '../api/_lib/rank.js';
 import { memdb } from './memdb.mjs';
 
 const root = join(fileURLToPath(import.meta.url), '../../public'), port = Number(process.env.PORT) || 4173;
@@ -19,6 +20,12 @@ export const server = createServer(async (q, r) => {
     try {
       if (q.method === 'POST') { let t = ''; for await (const c of q) t += c; return json(await act(db, JSON.parse(t), Date.now())); }
       const k = q.headers['x-quit-key']; return json(await view(db, validKey(k) ? uidOf(k) : '', Date.now()));
+    } catch (e) { return json({ error: e.message }, e.status || 500); }
+  }
+  if (u.pathname === '/api/rank') {
+    try {
+      if (q.method === 'POST') { let t = ''; for await (const c of q) t += c; return json(await rankAct(db, JSON.parse(t), Date.now())); }
+      const k = q.headers['x-quit-key']; return json(await rankView(db, validKey(k) ? rankUid(k) : '', Date.now()));
     } catch (e) { return json({ error: e.message }, e.status || 500); }
   }
   if (u.pathname === '/api/friends') {

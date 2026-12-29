@@ -1,9 +1,9 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v2.7.0';
+const VERSION = 'v2.7.1';
 const CACHE = 'quit-' + VERSION + '-2'; // 같은 버전을 다시 배포할 때는 뒤의 숫자만 올려요
 const ASSETS = [
-  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/lines.js', '/ladder.js', '/rewards.js', '/quests.js', '/alarms.js', '/tasks.js', '/charts.js', '/icons.js', '/names.js', '/totals.js', '/widgets.js', '/garden.js', '/letters.js', '/weekly.js', '/tour.js', '/platform.js', '/manifest.webmanifest?v=4',
+  '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/lines.js', '/ladder.js', '/rewards.js', '/quests.js', '/alarms.js', '/tasks.js', '/charts.js', '/icons.js', '/names.js', '/totals.js', '/rank.js', '/help.js', '/news.js', '/widgets.js', '/garden.js', '/letters.js', '/weekly.js', '/tour.js', '/platform.js', '/manifest.webmanifest?v=4',
   '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4', '/icons/maskable-512.png?v=4',
   '/icons/apple-touch-icon.png?v=4', '/icons/favicon-32.png?v=4', '/icons/badge-72.png?v=4'
 ];

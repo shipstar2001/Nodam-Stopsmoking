@@ -1,0 +1,14 @@
+import { redis } from './_lib/store.js';
+import { view, act, uidOf, validKey } from './_lib/rank.js';
+import { body } from './_lib/push.js';
+import { reply } from './_lib/cors.js';
+
+async function run(request, fn) {
+  try { return reply(request, await fn()); } catch (e) {
+    if (!e.status) console.error('rank', e.message);
+    return reply(request, { error: e.status ? e.message : '순위 서버에 문제가 생겼어요' }, e.status || 500);
+  }
+}
+export const OPTIONS = request => reply(request, null, 204);
+export const GET = request => run(request, () => { const k = request.headers.get('x-quit-key'); return view(redis(), validKey(k) ? uidOf(k) : '', Date.now()); });
+export const POST = request => run(request, async () => act(redis(), await body(request), Date.now()));

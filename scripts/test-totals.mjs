@@ -65,3 +65,18 @@ assert.equal(potOf({ ratio: .5, claimed: {}, items: {}, carry: 3000 }, 2000), 40
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 for (const t of TOUR) { assert.ok(t.at.split(',').some(a => html.includes('id="' + a.trim().slice(1) + '"')), t.at); assert.ok(t.t.length <= 20 && t.d.length <= 60, t.t); }
 console.log('총 기록·새싹·저금통·사용법 점검 통과');
+
+// 피우면 초기화: 식물은 초기화한 뒤의 체크만 세고, 그날 이미 한 체크는 새 식물에 넣지 않아요
+import { normGarden, gardenKeys, runOf, runList, beatBest } from '../public/totals.js';
+{
+  const at = new Date(2026, 11, 20, 15).getTime(), ck = ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-21'];
+  assert.equal(gardenKeys(ck, null).length, 4); // 2.7.0에서 온 기록은 지금까지처럼 모두 세요
+  assert.deepEqual(gardenKeys(ck, { at, skip: '2026-12-20' }), ['2026-12-21']); assert.deepEqual(gardenKeys(ck, { at, skip: '' }), ['2026-12-20', '2026-12-21']);
+  assert.deepEqual([normGarden(null), normGarden({}), normGarden({ at: 5 })], [null, null, { at: 5, skip: '' }]);
+  // 최고 기록은 하나에만 붙고, 첫 도전이나 하루 전에는 넘었다고 알리지 않아요
+  const A = [{ start: T, end: T + 10 * DAY }, runOf({ start: T + 11 * DAY, end: T + 14 * DAY, perDay: 10, perCig: 225, grown: 3, pig: 6750.4 })], L = runList(A, { start: T + 14 * DAY, end: T + 15 * DAY });
+  assert.deepEqual(L.map(x => [!!x.now, x.ms / DAY, x.best]), [[true, 1, false], [false, 3, false], [false, 10, true]]); assert.equal(L[1].pig, 6750);
+  assert.equal(runList([], { start: T, end: T + DAY })[0].best, false);
+  assert.deepEqual([beatBest([], 0, 9 * DAY), beatBest(A, 10 * DAY, 9 * DAY), beatBest(A, 10 * DAY, 10 * DAY + 1), beatBest(A, .1 * DAY, .5 * DAY)], [false, false, true, false]);
+}
+console.log('초기화와 최고 기록 점검 통과');

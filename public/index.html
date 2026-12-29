@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>금연 기록</title>
-<meta name="description" content="금연 시계, 지킨 돈과 보상 계획, 퀘스트, 3분 호흡, 회복 단계, 2주 금연 대회.">
+<meta name="description" content="금연 시계, 지킨 돈과 보상 계획, 퀘스트, 3분 호흡, 회복 단계, 금연 일수 순위.">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -47,6 +47,8 @@
     <div class="view" data-view="home">
       <div class="lt day-t"><h1 id="today"></h1><time id="nowT" aria-label="현재 시각"></time></div>
       <button class="card cheer" id="vowCard" data-act="cheerNext" hidden></button>
+      <section class="card news" id="newsCard" aria-label="업데이트 내용" hidden></section>
+      <button class="card claim" id="bestCard" data-act="best" hidden></button>
       <section class="card garden" id="garden">
         <div class="sky" id="sky">
           <div id="back"></div>
@@ -59,7 +61,7 @@
           <div class="fx" id="fx" aria-hidden="true"></div>
         </div>
         <button class="lvbar" id="lvBar" data-act="goQuest"></button>
-        <div class="duo"><div class="wg" id="sproutCard"></div><div class="wg" id="pigCard"></div></div>
+        <div class="duo"><div class="wg" id="sproutCard"></div><div class="wg" id="pigCard"></div><button class="qh" id="gHelp" data-act="help" data-h="garden" aria-label="식물과 저금통 도움말"><i>?</i></button></div>
       </section>
       <button class="sos-btn" id="sosBtn" data-act="sos">지금 피우고 싶어요</button>
       <section class="card mail-card" id="letterCard" hidden></section>
@@ -87,23 +89,25 @@
         <ul class="rows inset" id="mBuy"></ul>
         <button class="link left" data-act="buys">살 수 있는 것 모두 보기</button>
       </section>
-      <section class="receipt" id="receipt"></section>
-      <h2 class="sec">나에게 주는 보상</h2>
+      <h2 class="sec" id="rcH">안 산 담배 영수증<button class="qh" data-act="help" data-h="receipt" aria-label="영수증 도움말"><i>?</i></button></h2>
+      <section class="printer" id="receipt"><div class="slot"></div><button class="rc-win" data-act="rcPrint" aria-label="영수증 다시 출력하기"><span class="rc wait" id="rcPaper"></span></button></section>
+      <section class="group" id="moveRow"></section>
+      <h2 class="sec">나에게 주는 보상<button class="qh" data-act="help" data-h="ladder" aria-label="나에게 주는 보상 도움말"><i>?</i></button></h2>
       <section class="group" id="ladder"></section>
-      <div class="sec-foot"><span id="potTxt"></span><label>적립 비율 <select id="ladRatio" class="mini"><option value="0.3">30%</option><option value="0.5">50%</option><option value="0.7">70%</option><option value="1">100%</option></select></label></div>
-      <h2 class="sec">앱 밖에서 받는 혜택</h2>
-      <section class="group" id="benefits"></section>
+      <div class="sec-foot"><span id="potTxt"></span><label id="ladRt">적립 비율 <select id="ladRatio" class="mini"><option value="0.3">30%</option><option value="0.5">50%</option><option value="0.7">70%</option><option value="1">100%</option></select></label></div>
       <section class="group" id="rwDone" hidden></section>
+      <section class="group" id="benefits"></section>
     </div>
 
     <!-- 퀘스트 -->
     <div class="view" data-view="quest" hidden>
       <div class="lt"><h1>퀘스트</h1></div>
-      <div class="segm" id="qSeg" role="tablist" aria-label="퀘스트와 친구"></div>
+      <div class="segm" id="qSeg" role="tablist" aria-label="퀘스트, 순위, 친구"></div>
       <div class="stack" data-qsub="quest">
         <section class="card lv" id="lvCard"></section>
         <div class="stack" id="chapters"></div>
       </div>
+      <div class="stack" data-qsub="rank" id="rank" hidden></div>
       <div class="stack" data-qsub="league" id="league" hidden></div>
       <div class="stack" data-qsub="friend" id="friends" hidden></div>
     </div>
@@ -115,25 +119,23 @@
       <div class="stack" data-sub="week" id="weekBox" hidden></div>
       <div class="stack" data-sub="body">
         <section class="card" id="nowCard"></section>
-        <div class="chips scroll" id="catSeg" role="tablist" aria-label="분류"></div>
-        <section class="group"><ol class="stages" id="stages"></ol></section>
+        <section class="group"><ol class="stages" id="stages"></ol><div id="stMore"></div></section>
         <p class="note" id="lifeNote"></p>
       </div>
       <div class="stack" data-sub="crav" hidden>
-        <section class="card"><p class="headline" id="headline"></p><div id="cravChart"></div></section>
-        <section class="card" id="drop" hidden></section>
+        <section class="card"><div class="hd-q"><p class="headline" id="headline"></p><button class="qh" data-act="help" data-h="crav" aria-label="욕구 기록 도움말"><i>?</i></button></div><p class="cap" id="drop" hidden></p><div id="cravChart"></div></section>
         <section class="card" id="pat"><h3>자주 흔들리는 상황</h3><ol class="trg" id="patT"></ol></section>
-        <section class="card" id="whenCard"><h3 id="whenH"></h3><div id="patH"></div><h3 class="mt" id="whenW"></h3><div id="patW"></div></section>
+        <section class="card" id="whenCard"><h3 id="whenH"></h3><div id="patH"></div></section>
         <section class="card" id="logCard"><h3>최근 기록</h3><ul class="log" id="log"></ul><button class="link left" id="logMore" data-act="logMore" hidden></button></section>
-        <section class="card"><h3>직접 기록하기</h3>
-          <form id="manualForm"><select id="m_trig" aria-label="상황"></select>
+        <section class="group"><button class="row tap" id="manBtn" data-act="more" data-k="man" aria-expanded="false"><i class="gl" data-ic="note"></i><span class="rt"><b>직접 기록하기</b></span><span class="val">3분 호흡 없이</span></button>
+          <form id="manualForm" class="man" hidden><select id="m_trig" aria-label="상황"></select>
           <div class="row2"><button class="btn tinted" type="submit" data-out="resisted">참았어요</button><button class="btn danger" type="submit" data-out="smoked">피웠어요</button></div></form>
         </section>
       </div>
       <div class="stack" data-sub="cal" hidden>
         <section class="card" id="calCard"></section>
         <section class="card" id="tryCard" hidden></section>
-        <section class="card"><h3>배지<small id="badgeN"></small></h3><div id="badgeNext"></div><ul class="badges" id="badges"></ul></section>
+        <section class="card"><h3>배지<small id="badgeN"></small></h3><div id="badgeNext"></div><ul class="badges" id="badges"></ul><button class="link left" id="bdMore" data-act="more" data-k="bd"></button></section>
       </div>
     </div>
 
@@ -151,7 +153,7 @@
       </section>
       <h2 class="sec">설정</h2>
       <section class="group" id="meSet"></section>
-      <p class="note center" id="ver"></p>
+      <button class="note center" id="ver" data-act="news"></button>
     </div>
   </main>
 </div>
@@ -170,12 +172,13 @@
 </div></div>
 
 <div class="ov" id="slip" hidden role="dialog" aria-modal="true" aria-labelledby="slipT"><div class="ov-in center">
-  <h2 id="slipT" class="big-t">지금까지의 기록은 남아요</h2>
+  <h2 id="slipT" class="big-t">다시 시작할까요?</h2>
+  <p class="cap" id="slipBest"></p>
   <div class="stats keep" id="slipKeep"></div>
-  <p class="cap">남은 담배와 라이터는 지금 버려요.</p>
+  <p class="cap">이 세 가지는 처음으로 돌아가고, 기록 탭의 달력에 남아요. 지금까지 지킨 돈과 별, 배지는 그대로예요.</p>
   <div id="slipPledge"></div>
-  <button class="btn pri wide big" data-act="restart">이어서 다시 시작</button>
-  <button class="link" data-act="close" data-ov="#slip">나중에</button>
+  <button class="btn pri wide big" data-act="restart">다시 시작</button>
+  <button class="link" data-act="slipNo" id="slipNo">잘못 눌렀어요</button>
 </div></div>
 
 <div class="ov" id="stageSheet" hidden role="dialog" aria-modal="true" aria-labelledby="stT"><div class="ov-in">
@@ -258,6 +261,7 @@
   <h2 class="big-t" id="sgT"></h2><p class="cap" id="sgSub"></p>
   <div id="sgNext"></div>
   <ol class="sg-all" id="sgAll"></ol>
+  <div id="sgRuns"></div>
 </div></div>
 
 <div class="ov" id="pigSheet" hidden role="dialog" aria-modal="true" aria-labelledby="pgT"><div class="ov-in center">
@@ -268,12 +272,21 @@
   <div id="pgNext" class="sg-next"></div>
   <ol class="sg-all pg-all" id="pgAll"></ol>
   <button class="btn wide tinted" data-act="pigBuys">이 돈으로 살 수 있는 것</button>
+  <div id="pgRuns"></div>
 </div></div>
 
 <div class="ov" id="upSheet" hidden role="dialog" aria-modal="true" aria-labelledby="upT"><div class="ov-in center up">
   <div class="sg-art sky-day" id="upArt"></div>
   <h2 class="big-t" id="upT"></h2><p class="cap" id="upSub"></p>
   <button class="btn pri wide big" data-act="close" data-ov="#upSheet">좋아요</button>
+</div></div>
+
+<div class="ov" id="bestSheet" hidden role="dialog" aria-modal="true" aria-labelledby="beT"><div class="ov-in center clear">
+  <div class="medal won" id="beIc" data-ic="trophy"></div>
+  <h2 class="big-t" id="beT"></h2><p class="cap" id="beSub"></p>
+  <div class="stats keep two" id="beRuns"></div>
+  <button class="btn pri wide big" data-act="close" data-ov="#bestSheet">계속</button>
+  <button class="link" data-act="runs">지난 기록 보기</button>
 </div></div>
 
 <div class="ov" id="letterSheet" hidden role="dialog" aria-modal="true" aria-labelledby="ltT"><div class="ov-in">
@@ -312,12 +325,12 @@
 </div></div>
 
 <div class="ov" id="planSheet" hidden role="dialog" aria-modal="true" aria-labelledby="plT"><div class="ov-in">
-  <div class="ov-top"><span></span><b id="plT">상황별 행동</b><button class="done" data-act="close" data-ov="#planSheet">완료</button></div>
+  <div class="ov-top"><span><button class="qh" data-act="help" data-h="plans" aria-label="상황별 행동 도움말"><i>?</i></button></span><b id="plT">상황별 행동</b><button class="done" data-act="close" data-ov="#planSheet">완료</button></div>
   <div class="group in" id="plans"></div>
 </div></div>
 
 <div class="ov" id="pledgeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="peT"><div class="ov-in">
-  <div class="ov-top"><span></span><b id="peT">서약금</b><button class="done" data-act="close" data-ov="#pledgeSheet">완료</button></div>
+  <div class="ov-top"><span><button class="qh" data-act="help" data-h="pledge" aria-label="서약금 도움말"><i>?</i></button></span><b id="peT">서약금</b><button class="done" data-act="close" data-ov="#pledgeSheet">완료</button></div>
   <p class="cap">믿는 사람에게 맡기고, 피우면 돌려받지 않는 돈이에요.</p>
   <div class="group in">
     <label class="row"><span>금액</span><span class="unit"><input type="number" id="plAmt" min="0" step="10000" inputmode="numeric" placeholder="0"><em>원</em></span></label>
@@ -335,7 +348,7 @@
     <label class="row"><span>한 갑 가격</span><span class="unit"><input type="number" id="e_price" min="0" step="100" inputmode="numeric"><em>원</em></span></label>
   </div></form>
   <div class="group in">
-    <button class="row tap" data-act="restart"><span class="tint">지금부터 다시 시작</span></button>
+    <button class="row tap" data-act="askRestart"><span class="tint">지금부터 다시 시작</span></button>
     <button class="row tap" data-act="wipe" id="wipeBtn"><span class="red">모두 지우기</span></button>
   </div>
 </div></div>
@@ -387,10 +400,21 @@
 </div></div>
 
 <div class="ov" id="importSheet" hidden role="dialog" aria-modal="true" aria-labelledby="imT"><div class="ov-in">
-  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#importSheet">취소</button><b id="imT">기록 가져오기</b><button class="done" data-act="doImport">가져오기</button></div>
-  <p class="cap">지금 기록은 덮어써져요.</p>
+  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#importSheet">취소</button><b id="imT">기록 백업</b><button class="done" data-act="doImport">가져오기</button></div>
+  <div id="imOut"><p class="cap">휴대폰을 바꾸기 전에 내보내 두세요.</p><button class="btn wide tinted" data-act="exportData">내보내기</button></div>
+  <p class="cap" id="imCap">가져오면 지금 기록은 덮어써져요.</p>
   <label class="btn wide tinted filebtn">파일 고르기<input type="file" id="imFile" accept="application/json,.json,.txt" hidden></label>
   <textarea id="imText" class="mono" rows="6" placeholder='{"app":"quit-plan", ...}' aria-label="백업 내용"></textarea>
+</div></div>
+
+<div class="ov" id="newsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="nwT"><div class="ov-in">
+  <div class="ov-top"><span></span><b id="nwT">바뀐 내용</b><button class="done" data-act="close" data-ov="#newsSheet">확인</button></div>
+  <ul class="nw-l" id="nwBody"></ul>
+</div></div>
+
+<div class="ov" id="helpSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hpT"><div class="ov-in help">
+  <div class="ov-top"><span></span><b></b><button class="done" data-act="close" data-ov="#helpSheet">확인</button></div>
+  <h2 class="big-t" id="hpT"></h2><p class="st-text" id="hpD"></p>
 </div></div>
 
 <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="trT" aria-describedby="trD"><div class="tr-hole" id="trHole"></div><div class="tr-box" id="trBox">

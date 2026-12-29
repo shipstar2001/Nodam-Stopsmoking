@@ -80,6 +80,12 @@ export function stageState(s, elapsed) {
   return 'next';
 }
 
+// 단계의 달성률(0~100): 그 단계를 마칠 때까지 걸리는 시간 가운데 지난 시간. 다 채우기 전에는 100이 되지 않아요.
+export function stageRate(s, elapsed) {
+  const p = Math.max(0, elapsed) / (s.end || s.at) * 100;
+  return p >= 100 ? 100 : p >= 1 ? Math.floor(p) : Math.floor(p * 10) / 10;
+}
+
 // 알림용 시점: 회복 단계 시작 + 기념일. 같은 시점은 하나로 묶어요.
 export const DAY_MARKS = [1, 3, 7, 14, 30, 50, 100, 200, 365, 730, 1095];
 export function milestones() {
