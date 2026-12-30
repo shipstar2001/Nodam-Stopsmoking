@@ -8,7 +8,7 @@
   <a href="docs/features.md">기능 설명</a> ·
   <a href="CHANGELOG.md">변경 기록</a> ·
   <a href="docs/development.md">개발과 배포</a> ·
-  <a href="https://github.com/shipstar2001/Nodam-Stopsmoking-/tags">버전별 코드</a>
+  <a href="https://github.com/shipstar2001/Nodam-Stopsmoking-/commits/main">버전별 커밋</a>
 </p>
 
 <p align="center">
@@ -43,20 +43,20 @@
 
 ## 버전
 
-첫 버전부터 최신 버전까지 버전마다 커밋과 태그가 하나씩 있습니다. 표의 버전을 누르면 그때의 전체 코드가 열립니다.
+첫 버전부터 최신 버전까지 버전마다 커밋이 하나씩 있습니다. 표의 버전을 누르면 그때의 전체 코드가 열립니다.
 
 | 버전 | 날짜 | 바뀐 점 |
 | --- | --- | --- |
-| [1.0.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v1.0.0) | 2026-12-11 | 첫 버전: 금연 시간, 회복 단계, 3분 버티기, 웹 푸시 |
-| [1.3.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v1.3.0) | 2026-12-13 | 보상 사다리, 요일·시간 히트맵, 달력, 배지 |
-| [2.0.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.0.0) | 2026-12-22 | 다섯 탭으로 개편, 2주 대회, 토스 미니앱 |
-| [2.1.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.1.0) | 2026-12-22 | 퀘스트, 별과 레벨 |
-| [2.2.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.2.0) | 2026-12-22 | 할 일, 토스 푸시 알림 |
-| [2.4.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.4.0) | 2026-12-24 | 친구 모임, 새싹, 저금통, 사용법 |
-| [2.5.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.5.0) | 2026-12-27 | 정원, 편지, 주간 리포트 |
-| [2.6.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.6.0) | 2026-12-27 | 돌아다니는 돼지, 바닥의 돈 줍기, 1000일 식물 |
-| [2.7.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.7.0) | 2026-12-27 | 문구의 맛, 날짜와 시각, 레벨 막대 |
-| [2.7.1](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/v2.7.1) | 2026-12-30 | 금연 일수 순위, 최고 기록, 화면 간소화 |
+| [1.0.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/d45e379b39c847ef0c57aec2252a8fa57575b231) | 2026-12-11 | 첫 버전: 금연 시간, 회복 단계, 3분 버티기, 웹 푸시 |
+| [1.3.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/3f52ac30992583950493782e6830b7b1bd60e397) | 2026-12-13 | 보상 사다리, 요일·시간 히트맵, 달력, 배지 |
+| [2.0.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/2d9dbffd1f9370018e05f8549514deb81a86d11e) | 2026-12-22 | 다섯 탭으로 개편, 2주 대회, 토스 미니앱 |
+| [2.1.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/9782312ee0987432e34c76fc9f234894e94b7b62) | 2026-12-22 | 퀘스트, 별과 레벨 |
+| [2.2.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/34c8cf139fc689ff6349531556e7e8394cc01647) | 2026-12-22 | 할 일, 토스 푸시 알림 |
+| [2.4.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/8224f3b17502f00c32820cb16c7522e9d31e5ea9) | 2026-12-24 | 친구 모임, 새싹, 저금통, 사용법 |
+| [2.5.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/87d078ffe663be729ba9a42e704d5ab42091897d) | 2026-12-27 | 정원, 편지, 주간 리포트 |
+| [2.6.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/414deac12dae173233dd03f0332f15ab771b9d21) | 2026-12-27 | 돌아다니는 돼지, 바닥의 돈 줍기, 1000일 식물 |
+| [2.7.0](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/04b1ba0090f06650e677667fbe9470b0ef91ad6d) | 2026-12-27 | 문구의 맛, 날짜와 시각, 레벨 막대 |
+| [2.7.1](https://github.com/shipstar2001/Nodam-Stopsmoking-/tree/fd4182945d52a89086ccace35a851f2bbbc1b17f) | 2026-12-30 | 금연 일수 순위, 최고 기록, 화면 간소화 |
 
 21개 버전 전체와 버전마다의 화면은 [변경 기록](CHANGELOG.md)에 있습니다.
 
