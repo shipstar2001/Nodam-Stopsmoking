@@ -67,26 +67,3 @@ export function journeyPos(days, marks) {
   for (let i = 0; i < n; i++) { if (days <= marks[i]) return pa + (c(i) - pa) * (days - a) / (marks[i] - a); a = marks[i]; pa = c(i); }
   return Math.min(1, c(n - 1) + .5 / n);
 }
-
-/* 대회 */
-// 순위표를 줄여서: 앞의 세 명과 내 앞뒤 한 명씩. null은 건너뛴 자리
-export function nearList(list, meIdx, all) {
-  if (all || list.length <= 7 || meIdx < 0) return list.map((_, i) => i);
-  const keep = [...new Set([0, 1, 2, meIdx - 1, meIdx, meIdx + 1])].filter(i => i >= 0 && i < list.length).sort((a, b) => a - b), out = [];
-  keep.forEach((i, k) => { if (k && i - keep[k - 1] === 2) out.push(i - 1); else if (k && i - keep[k - 1] > 2) out.push(null); out.push(i); });
-  return out;
-}
-export function gapText(list, meIdx) {
-  const me = list[meIdx]; if (!me) return '';
-  const tie = list.filter(x => x.rank === me.rank).length > 1;
-  if (me.rank === 1) return tie ? '공동 1위예요' : '맨 앞에 있어요';
-  let p = null; for (let i = meIdx - 1; i >= 0; i--) if (list[i].rank < me.rank) { p = list[i]; break; }
-  if (!p) return '';
-  return p.n > me.n ? '바로 앞사람과 ' + (p.n - me.n) + '일 차이' : '바로 앞사람과 별 ' + (p.stars - me.stars) + '개 차이';
-}
-// 14일 칸의 상태. 다시 시작한 사람은 뒤에서 n개만 순위에 들어가요.
-export function lanes(days, day, n) {
-  let keep = n; const out = days.map(() => '');
-  for (let i = days.length - 1; i >= 0; i--) out[i] = days[i] ? (keep-- > 0 ? 'on' : 'old') : i + 1 < day ? 'miss' : '';
-  return out;
-}

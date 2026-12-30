@@ -17,12 +17,11 @@ assert.equal(st({ nowDays: 2.99, bestDays: 2.99 }).b2, 'open'); assert.equal(st(
 // 다시 시작해도 깬 퀘스트와 열린 장은 남음
 const re = allChapters(ctx({ nowDays: 0.1, bestDays: 20 }), { b1: 1, b2: 1 });
 assert.equal(re[3].open, true); assert.equal(re[0].list[4].st, 'done');
-// 오늘의 퀘스트: 같은 날은 같은 것, 대회에 없으면 응원 퀘스트는 안 나옴, 두 개는 서로 다름
-for (let d = 0; d < 400; d++) for (const t of [[], ['coffee'], ['meal', 'stress', 'bored']]) for (const league of [true, false]) {
-  const a = pickDaily(d, t, { league }); assert.deepEqual(a, pickDaily(d, t, { league })); assert.notEqual(a[0], a[1]);
-  if (!league) assert.ok(!a.includes('cheer'));
-}
-assert.equal(new Set(Array.from({ length: DAILY.length }, (_, d) => pickDaily(d, ['meal'], { league: true })[1])).size, DAILY.length);
+// 오늘의 퀘스트: 같은 날은 같은 것, 두 개는 서로 다름
+for (let d = 0; d < 400; d++) for (const t of [[], ['coffee'], ['meal', 'stress', 'bored']]) { const a = pickDaily(d, t); assert.deepEqual(a, pickDaily(d, t)); assert.notEqual(a[0], a[1]); }
+assert.equal(new Set(Array.from({ length: DAILY.length }, (_, d) => pickDaily(d, ['meal'])[1])).size, DAILY.length);
+// 없앤 대회 응원 퀘스트가 오늘 것으로 저장돼 있으면 다시 골라요
+assert.equal(normQuest({ today: { k: '2026-12-30', ids: ['p:meal', 'cheer'] } }).today, null); assert.ok(normQuest({ today: { k: '2026-12-30', ids: ['p:meal', 'walk'] } }).today);
 // 별과 레벨
 const q = { ...blankQuest(), done: { toss: 1, b1: 1 }, day: { '2026-12-21': ['walk', 'p:meal'], '2026-12-22': ['water'] } };
 assert.equal(starsOf(q, 5), 5 + 3 + 1 + 3); assert.deepEqual(levelOf(12), { lv: 2, in: 2, left: 8 }); assert.deepEqual(levelOf(0), { lv: 1, in: 0, left: 10 });

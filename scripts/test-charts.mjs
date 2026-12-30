@@ -1,6 +1,6 @@
 // 그래프 계산 점검: node scripts/test-charts.mjs
 import assert from 'node:assert/strict';
-import { niceMax, wonShort, moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos, nearList, gapText, lanes } from '../public/charts.js';
+import { niceMax, wonShort, moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos } from '../public/charts.js';
 const DAY = 864e5;
 
 // 눈금
@@ -32,12 +32,4 @@ const P = pairs([{ a: 2, b: 0, label: '월', tip: '' }, { a: null, b: 1, label: 
 // 여정: 표시한 날에는 그 표시 위에, 날이 늘면 뒤로 가지 않아요
 const M = [1, 3, 14, 30, 100, 365]; M.forEach((d, i) => assert.ok(Math.abs(journeyPos(d, M) - (i + .5) / 6) < 1e-9)); assert.equal(journeyPos(0, M), 0); assert.ok(journeyPos(5000, M) <= 1);
 for (let d = 0, p = -1; d < 400; d += .7) { const x = journeyPos(d, M); assert.ok(x >= p); p = x; }
-
-// 대회: 내 앞뒤만 남겨요
-const R = Array.from({ length: 12 }, (_, i) => ({ rank: i + 1, n: 12 - i, stars: 3 }));
-assert.deepEqual(nearList(R, 7), [0, 1, 2, null, 6, 7, 8]); assert.deepEqual(nearList(R, 11), [0, 1, 2, null, 10, 11]); assert.deepEqual(nearList(R, 0), [0, 1, 2]); assert.deepEqual(nearList(R, 5), [0, 1, 2, 3, 4, 5, 6]);
-assert.equal(nearList(R, 7, true).length, 12); assert.equal(nearList(R.slice(0, 7), 6).length, 7);
-assert.equal(gapText(R, 0), '맨 앞에 있어요'); assert.equal(gapText(R, 3), '바로 앞사람과 1일 차이');
-assert.equal(gapText([{ rank: 1, n: 2, stars: 3 }, { rank: 1, n: 2, stars: 3 }], 1), '공동 1위예요'); assert.equal(gapText([{ rank: 1, n: 2, stars: 3 }, { rank: 2, n: 2, stars: 1 }], 1), '바로 앞사람과 별 2개 차이');
-assert.deepEqual(lanes([1, 0, 1, 1, 0, 0], 5, 2), ['old', 'miss', 'on', 'on', '', '']);
 console.log('ok: charts');

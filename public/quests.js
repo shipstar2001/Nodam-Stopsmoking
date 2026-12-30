@@ -58,7 +58,6 @@ export const DAILY = [
   { id: 'bag', title: '가방과 주머니에 담배 없는지 보기', icon: 'bag' },
   { id: 'why', title: '끊는 이유 다시 읽기', icon: 'heart', auto: 'reasons' },
   { id: 'air', title: '방이나 차 환기하기', icon: 'wind' },
-  { id: 'cheer', title: '대회 참가자 한 명 응원하기', icon: 'people', auto: 'league', only: 'league' },
   { id: 'stretch', title: '3분 스트레칭', icon: 'health' }
 ];
 export const dailyOf = id => DAILY.find(d => d.id === id);
@@ -70,13 +69,13 @@ export function normQuest(q) {
   b.done = Object.fromEntries(Object.entries(obj(b.done)).filter(([k, v]) => questOf(k) && +v > 0).map(([k, v]) => [k, +v]));
   b.day = Object.fromEntries(Object.entries(obj(b.day)).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.map(String).slice(0, 2)]));
   b.base = Math.max(0, Math.floor(+b.base || 0)); b.breaths = Math.max(0, Math.floor(+b.breaths || 0)); b.lv = Math.max(0, Math.floor(+b.lv || 0)); b.seen = !!b.seen;
-  if (!b.today || typeof b.today.k !== 'string' || !Array.isArray(b.today.ids) || b.today.ids.length !== 2) b.today = null;
+  if (!b.today || typeof b.today.k !== 'string' || !Array.isArray(b.today.ids) || b.today.ids.length !== 2 || b.today.ids.some(id => !String(id).startsWith('p:') && !dailyOf(id))) b.today = null; // 없앤 퀘스트가 들어 있으면 다시 골라요
   return b;
 }
 
 // 하루에 두 개: 내 상황 행동 하나 + 몸·생각 하나. 날짜로 정해서 하루 동안 바뀌지 않아요.
-export function pickDaily(dayNo, trigs, has) {
-  const pool = DAILY.filter(d => !d.only || has[d.only]);
+export function pickDaily(dayNo, trigs) {
+  const pool = DAILY;
   return [trigs.length ? 'p:' + trigs[dayNo % trigs.length] : pool[(dayNo + 5) % pool.length].id, pool[dayNo % pool.length].id];
 }
 

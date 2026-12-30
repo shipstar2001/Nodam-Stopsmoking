@@ -1,6 +1,6 @@
 // 동기부여 문구 점검: 맛마다 100개 넘게, 겹치지 않게, 한 바퀴를 돌기 전에는 되풀이하지 않게
 import assert from 'node:assert/strict';
-import { LINES, TONES, toneOf, toneLines, nextLine } from '../public/lines.js';
+import { LINES, TONES, toneOf, toneLines, nextLine, PRAISE, praiseAt } from '../public/lines.js';
 import { flavorPool } from '../public/cheers.js';
 import { DAY } from '../public/stages.js';
 
@@ -30,4 +30,10 @@ assert.ok(ids({ hour: 3, wd: 6 }).includes('mid-end')); assert.ok(!ids({}).some(
 for (const [D, g] of [[0, 'd0'], [1, 'd1'], [3, 'd3'], [14, 'd1'], [100, 'd10'], [-1, '']]) assert.deepEqual([...new Set(ids({ D }).filter(x => /-d/.test(x)))].length, g ? 1 : 0, D + '일');
 // 돈이나 기록이 없어도 빈칸이 나오지 않아요
 for (const e of [-DAY, 0, .5 * DAY, 2 * DAY, 400 * DAY]) for (const tone in TONES) assert.ok(flavorPool({ e, perDay: 10, price: 0, perPack: 20, tone }).every(x => x.text && !/undefined|NaN|0원/.test(x.text)));
+// 안 피우기로 한 사람에게 하는 칭찬: 3분 동안 아홉 번 바뀌고, 처음 참는 사람에게는 0번이라고 하지 않아요
+for (const tone in TONES) {
+  assert.deepEqual(PRAISE[tone].map(x => x[0]), [0, 15, 35, 60, 90, 115, 140, 160, 180]);
+  for (const n of [0, 1, 83, 1234]) { const L = []; for (let s = 0; s <= 180; s++) { const x = praiseAt(tone, s, n); if (L.at(-1) !== x) L.push(x); } assert.equal(L.length, 9); for (const x of L) assert.ok(x.length <= 31 && !/undefined|(^|\D)0번/.test(x) && !all.includes(x), x); }
+}
+assert.equal(praiseAt('mid', 60), PRAISE.mid[3][1]); assert.equal(praiseAt('fun', 0), PRAISE.mid[0][1]);
 console.log('ok: lines', Object.keys(TONES).map(t => TONES[t] + ' ' + Object.values(LINES[t]).flat().length).join(' · '));

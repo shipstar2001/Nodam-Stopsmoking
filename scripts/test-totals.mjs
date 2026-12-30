@@ -67,7 +67,7 @@ for (const t of TOUR) { assert.ok(t.at.split(',').some(a => html.includes('id="'
 console.log('총 기록·새싹·저금통·사용법 점검 통과');
 
 // 피우면 초기화: 식물은 초기화한 뒤의 체크만 세고, 그날 이미 한 체크는 새 식물에 넣지 않아요
-import { normGarden, gardenKeys, runOf, runList, beatBest } from '../public/totals.js';
+import { normGarden, gardenKeys, gardenOf, settle, missed, runOf, runList, beatBest } from '../public/totals.js';
 {
   const at = new Date(2026, 11, 20, 15).getTime(), ck = ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-21'];
   assert.equal(gardenKeys(ck, null).length, 4); // 2.7.0에서 온 기록은 지금까지처럼 모두 세요
@@ -78,5 +78,34 @@ import { normGarden, gardenKeys, runOf, runList, beatBest } from '../public/tota
   assert.deepEqual(L.map(x => [!!x.now, x.ms / DAY, x.best]), [[true, 1, false], [false, 3, false], [false, 10, true]]); assert.equal(L[1].pig, 6750);
   assert.equal(runList([], { start: T, end: T + DAY })[0].best, false);
   assert.deepEqual([beatBest([], 0, 9 * DAY), beatBest(A, 10 * DAY, 9 * DAY), beatBest(A, 10 * DAY, 10 * DAY + 1), beatBest(A, .1 * DAY, .5 * DAY)], [false, false, true, false]);
+}
+// 식물과 저금통은 마지막으로 피운 뒤부터: 2.7.1 전의 기록 정리
+{
+  const D = (d, h = 12) => new Date(2026, 11, d, h).getTime(), K = d => '2026-12-' + String(d).padStart(2, '0'), days = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => K(a + i));
+  const now = D(30), smoke = (d, h) => ({ outcome: 'smoked', at: D(d, h) }), ok = d => ({ outcome: 'resisted', at: D(d) }), base = { quitAt: D(1), logs: [ok(29)], checkins: days(1, 30), again: false, pig: 280, total: 290, perDay: 10, now };
+  // 피운 적이 없으면 그대로
+  assert.equal(settle(base), null); assert.deepEqual(gardenOf({ ...base, gd: null }), { at: D(1), skip: '' });
+  // 피웠지만 다시 시작을 누르지 않은 기록: 28일 낮 12시부터 세고, 바닥에 있던 10개비는 그대로 바닥에
+  const a = { ...base, logs: [ok(29), smoke(28), smoke(10)] }, x = settle(a), g = gardenOf({ ...a, gd: x.gd });
+  assert.deepEqual(x, { gd: { at: D(28), skip: K(28) }, pig: 10 }); assert.deepEqual(gardenKeys(a.checkins, g), [K(29), K(30)]); assert.deepEqual([cigsIn(now - g.at, 10), coinsOf(20, x.pig, 4500, 225).n], [20, 10]);
+  // 다시 시작한 기록: 이번 도전을 시작한 때부터. 그 뒤에 피운 기록이 없어도 정리해요
+  const b = { ...base, quitAt: D(25), again: true }, y = settle(b); assert.deepEqual(y.gd, { at: D(25), skip: K(25) }); assert.equal(y.pig, 40); assert.equal(gardenKeys(b.checkins, gardenOf({ ...b, gd: y.gd })).length, 5);
+  // 한 번도 안 넣은 사람은 0, 모두 넣은 사람은 새로 쌓인 만큼
+  assert.equal(settle({ ...a, pig: 0 }).pig, 0); assert.equal(settle({ ...a, pig: 290 }).pig, 20);
+  // 새로 피우고 다시 시작한 뒤 같은 날 체크하면 그 체크는 세요. 시작 시각이나 기록을 고치면 정원도 따라가요
+  assert.equal(gardenOf({ ...base, quitAt: D(30, 9), gd: { at: D(30, 9), skip: '' } }).skip, ''); assert.deepEqual(gardenOf({ ...base, quitAt: D(20), gd: x.gd }), { at: D(20), skip: '' }); assert.equal(gardenOf({ ...base, gd: x.gd }).at, D(1));
+  // 앞으로의 시각으로 적힌 기록은 세지 않아요
+  assert.equal(settle({ ...base, logs: [smoke(31)] }), null);
+}
+// 피우고도 이어진 일수: "나중에"를 눌렀던 흡연 기록만 골라요
+{
+  const H = 36e5, now = T + 40 * DAY, S = (d, id) => ({ id: id || 's' + d, outcome: 'smoked', at: T + d * DAY }), ids = o => missed({ quitAt: T, attempts: [], now, ...o }).map(x => x.id);
+  assert.deepEqual(ids({ logs: [] }), []); assert.deepEqual(ids({ logs: [S(28), { id: 'r', outcome: 'resisted', at: T + 30 * DAY }, S(10)] }), ['s10', 's28']);
+  // 2.7.1에서 다시 시작한 기록(시작과 몇 밀리초 차이), 시작 전의 기록, 앞으로의 기록은 빼요
+  assert.deepEqual(ids({ logs: [{ id: 'x', outcome: 'smoked', at: T + 5 }, S(-3), S(41)] }), []);
+  // 다시 시작한 뒤 시작 시각을 앞으로 고친 기록은 그대로 둬요
+  assert.deepEqual(ids({ logs: [S(5)], attempts: [{ start: T - 9 * DAY, end: T + 5 * DAY + 5 }] }), []); assert.deepEqual(ids({ logs: [S(5)], attempts: [{ start: T - 9 * DAY, end: T + 5 * DAY + 3 * 6e4 }] }), []);
+  // 한 시간 안에 이어서 피운 것은 마지막 하나로
+  assert.deepEqual(ids({ logs: [S(7, 'a'), { ...S(7, 'b'), at: T + 7 * DAY + H / 2 }, { ...S(7, 'c'), at: T + 7 * DAY + H * 1.4 }, S(9)] }), ['c', 's9']);
 }
 console.log('초기화와 최고 기록 점검 통과');

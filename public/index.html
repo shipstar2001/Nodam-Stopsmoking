@@ -108,7 +108,6 @@
         <div class="stack" id="chapters"></div>
       </div>
       <div class="stack" data-qsub="rank" id="rank" hidden></div>
-      <div class="stack" data-qsub="league" id="league" hidden></div>
       <div class="stack" data-qsub="friend" id="friends" hidden></div>
     </div>
 
@@ -163,7 +162,7 @@
 <!-- 3분 호흡: 화면 전체 -->
 <div class="ov full" id="sos" hidden role="dialog" aria-modal="true" aria-labelledby="sosT"><div class="ov-in">
   <div class="sos-top"><button class="sos-x" data-act="close" data-ov="#sos">닫기</button></div>
-  <h2 id="sosT">3분만 버텨요</h2>
+  <h2 id="sosT" aria-live="polite">3분만 버텨요</h2>
   <div class="breath"><div class="orb o3"></div><div class="orb o2"></div><div class="orb o1" id="orb"></div><div class="btxt"><p class="cd" id="cd">3:00</p><p class="cue" id="cue">들이쉬기</p></div></div>
   <div class="why" id="sosWhy"></div>
   <p class="plan-out" id="sosPlan"></p>
@@ -171,11 +170,21 @@
   <div class="row2"><button class="btn sos-ok" data-act="sosOk">참았어요</button><button class="btn sos-no" data-act="sosFail">피웠어요</button></div>
 </div></div>
 
+<div class="ov" id="stay" hidden role="dialog" aria-modal="true" aria-labelledby="stayT"><div class="ov-in center">
+  <h2 id="stayT" class="big-t">진짜 피울 거예요?</h2>
+  <p class="cap" id="stSub"></p>
+  <ul class="got2" id="stGot"></ul>
+  <p class="st-end" id="stEnd"></p>
+  <p class="cap" id="stWhy" hidden></p>
+  <button class="btn pri wide big" data-act="stayNo">안 피울래요</button>
+  <button class="link" data-act="staySmoked">이미 피웠어요</button>
+</div></div>
+
 <div class="ov" id="slip" hidden role="dialog" aria-modal="true" aria-labelledby="slipT"><div class="ov-in center">
   <h2 id="slipT" class="big-t">다시 시작할까요?</h2>
   <p class="cap" id="slipBest"></p>
   <div class="stats keep" id="slipKeep"></div>
-  <p class="cap">이 세 가지는 처음으로 돌아가고, 기록 탭의 달력에 남아요. 지금까지 지킨 돈과 별, 배지는 그대로예요.</p>
+  <p class="cap">이 세 가지는 처음으로 돌아가요. 지난 기록과 총 지킨 돈, 별, 배지는 남아요.</p>
   <div id="slipPledge"></div>
   <button class="btn pri wide big" data-act="restart">다시 시작</button>
   <button class="link" data-act="slipNo" id="slipNo">잘못 눌렀어요</button>
@@ -241,12 +250,12 @@
 </div></div>
 
 <div class="ov" id="joinSheet" hidden role="dialog" aria-modal="true" aria-labelledby="joT"><div class="ov-in center">
-  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#joinSheet">취소</button><b id="joT">대회 참가</b><span></span></div>
+  <div class="ov-top"><button class="done plain" data-act="close" data-ov="#joinSheet">취소</button><b id="joT">순위에 올리기</b><span></span></div>
   <p class="cap">다른 사람에게 보일 별명</p>
   <p class="big-t nick" id="joName"></p>
   <button class="btn small tinted" data-act="nick">다른 별명</button>
   <label class="agree"><input type="checkbox" id="joAgree"><span id="joText"></span></label>
-  <button class="btn pri wide big" data-act="joinGo" id="joGo" disabled>참가하기</button>
+  <button class="btn pri wide big" data-act="joinGo" id="joGo" disabled>올리기</button>
 </div></div>
 
 <div class="ov" id="nameSheet" hidden role="dialog" aria-modal="true" aria-labelledby="nmT"><div class="ov-in">
