@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cigsIn, pastOf, moneyPoints } from '../public/totals.js';
 import { GROW, FULL, fruits, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, layCash, pieces, SLOTS, PIGS, pigOf, pigArt, heapSvg } from '../public/widgets.js';
 import { moneyModel, moneyChart } from '../public/charts.js';
-import { potOf } from '../public/ladder.js';
+import { bankOf, nextReward, potOf } from '../public/ladder.js';
 import { TOUR } from '../public/tour.js';
 import { readFileSync } from 'node:fs';
 const DAY = 864e5, T = 1e12, now = { quitAt: T + 40 * DAY, perDay: 10, perCig: 225 };
@@ -59,7 +59,8 @@ PIGS.forEach((p, i) => { const s = pigArt(i, pigOf(p[0]).p); assert.ok(s.startsW
 assert.equal(heapSvg(0), ''); assert.ok(heapSvg(.01).includes('<ellipse'));
 
 // 다시 시작해도 쓰지 않은 보상 돈이 남아요
-assert.equal(potOf({ ratio: .5, claimed: {}, items: {}, carry: 3000 }, 2000), 4000);
+assert.equal(potOf({ ratio: .5, claimed: {}, items: {}, carry: 3000 }, 2000), 1000); assert.equal(bankOf({ ratio: .5, claimed: {}, items: {}, carry: 3000 }, 2000), 4000);
+assert.equal(nextReward({ ratio: .5, claimed: {}, items: { w1: { name: '치킨', price: 9000 } }, carry: 3000 }).spent, 0);
 
 // 사용법이 짚는 곳이 화면에 있어야 해요
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');

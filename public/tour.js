@@ -11,6 +11,7 @@ export const TOUR = [
   { tab: 'quest', sub: 'quest', at: '#lvCard', t: '퀘스트를 깨며 나아가요', d: '지금 있는 곳이 지도에 나와요. 별 10개마다 오르는 레벨은 오늘 탭에도 나와요.' },
   { tab: 'quest', sub: 'rank', at: '#qSeg,#rank', part: '#qSeg,#rank>:first-child', t: '내 위치를 확인해요', d: '다른 이용자와 금연 일수를 비교해요. 친구에서는 다섯 명까지 모여 응원해요.', league: true },
   { tab: 'log', sub: 'week', at: '#logSeg', t: '변화를 그래프로 봐요', d: '월요일마다 주간 리포트가 나와요. 몸의 회복, 흡연 욕구, 달력도 있어요.' },
+  { tab: 'me', at: '#meTotal', t: '누적 기록은 여기서 봐요', d: '다른 탭은 마지막으로 피운 뒤부터 세고, 처음부터 합친 기록은 여기에 있어요.' },
   { tab: 'me', at: '#meVows', part: '#meVows [data-act=letters]', t: '미래의 나에게 편지를 써요', d: '7일, 14일, 30일 뒤에 열려요. 이 휴대폰에만 저장돼요.' },
   { tab: 'me', at: '#todo', t: '할 일을 챙겨요', d: '금연클리닉 예약처럼 날짜와 시각을 정해 두면 그날 오늘 탭에도 나와요.' },
   { tab: 'me', at: '#meSet', part: '#meSet [data-act=alarm],#meSet [data-act=notify],#meSet label,#meSet [data-act=cheerAll]', t: '나에게 맞게 바꿔요', d: '매운맛, 중간맛, 순한맛 문구와 알림, 정원 움직임을 여기서 정해요.' }

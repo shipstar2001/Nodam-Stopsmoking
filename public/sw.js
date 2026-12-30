@@ -1,7 +1,7 @@
 // 오프라인 실행과 푸시 알림을 맡는 서비스 워커.
 // 앱 파일을 바꿔 다시 배포할 때는 VERSION을 올려 주세요.
-const VERSION = 'v2.7.2';
-const CACHE = 'quit-' + VERSION + '-3'; // 같은 버전을 다시 배포할 때는 뒤의 숫자만 올려요
+const VERSION = 'v2.7.3';
+const CACHE = 'quit-' + VERSION + '-1'; // 같은 버전을 다시 배포할 때는 뒤의 숫자만 올려요
 const ASSETS = [
   '/', '/index.html', '/styles.css', '/app.js', '/stages.js', '/buys.js', '/cheers.js', '/lines.js', '/ladder.js', '/rewards.js', '/quests.js', '/alarms.js', '/tasks.js', '/charts.js', '/icons.js', '/names.js', '/totals.js', '/rank.js', '/help.js', '/news.js', '/widgets.js', '/garden.js', '/letters.js', '/weekly.js', '/tour.js', '/platform.js', '/manifest.webmanifest?v=4',
   '/icons/icon-192.png?v=4', '/icons/icon-512.png?v=4', '/icons/maskable-512.png?v=4',

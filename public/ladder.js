@@ -21,9 +21,11 @@ export function blankLadder(dailySave, ratio = 0.5) {
   return { ratio, items, claimed: {}, celebrated: {} };
 }
 
-// 통장 잔액 = 이번 도전에서 아낀 돈 × 비율 − 이미 받은 보상 + 지난 도전에서 쓰지 않고 남긴 돈(carry)
+// 보상으로 쓸 돈 = 마지막으로 피운 뒤 지킨 돈 × 비율 − 그동안 받은 보상
 export const spentOf = L => STEPS.reduce((a, s) => a + (L.claimed && L.claimed[s.id] ? Number(L.items[s.id].price) || 0 : 0), 0);
-export const potOf = (L, money) => Math.max(0, money * (Number(L.ratio) || 0.5) - spentOf(L) + (Number(L.carry) || 0));
+export const potOf = (L, money) => Math.max(0, money * (Number(L.ratio) || 0.5) - spentOf(L));
+// 지난 도전에서 쓰지 않고 남긴 돈까지 더한 값. 2.7.3부터 화면에는 쓰지 않고 carry에 적어 두기만 해요
+export const bankOf = (L, money) => Math.max(0, money * (Number(L.ratio) || 0.5) - spentOf(L) + (Number(L.carry) || 0));
 
 // 단계별 상태: done(받음) / ready(받을 수 있음) / wait(기다리는 중)
 export function ladderState(L, e, money, dailySave) {
@@ -42,7 +44,7 @@ export const stepName = st => st.name || st.label + ' 보상';
 export function nextReward(L) {
   const s = STEPS.find(x => !(L.claimed && L.claimed[x.id]) && Number((L.items[x.id] || {}).price) > 0);
   if (!s) return null;
-  return { id: s.id, label: s.label, name: L.items[s.id].name || '', price: Number(L.items[s.id].price), days: s.days, ratio: Number(L.ratio) || 0.5, spent: spentOf(L) - (Number(L.carry) || 0) };
+  return { id: s.id, label: s.label, name: L.items[s.id].name || '', price: Number(L.items[s.id].price), days: s.days, ratio: Number(L.ratio) || 0.5, spent: spentOf(L) };
 }
 
 // 다음 보상 하나의 진행: 서버(알림)와 응원 문구가 같이 써요. 예전 형식 { name, price, base }도 받아요.

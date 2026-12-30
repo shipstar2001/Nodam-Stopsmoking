@@ -2,7 +2,7 @@ import { STAGES, CATS, SOURCES, LIFE_NOTE, stageState, stageRate, MIN, HOUR, DAY
 import { BUYS, BANDS, BUY_NOTE, FOODS, canBuy, lastFood, nextTarget } from './buys.js';
 import { cheerPool, flavorPool, CHEER_CATS } from './cheers.js';
 import { nextLine, praiseAt, toneOf, TONES } from './lines.js';
-import { STEPS, blankLadder, defaultPrice, ladderState, potOf, stepName, nextReward } from './ladder.js';
+import { STEPS, blankLadder, defaultPrice, ladderState, bankOf, potOf, stepName, nextReward } from './ladder.js';
 import { HORIZONS, basket, CIG_MIN, movedSum, BENEFITS, benefitState } from './rewards.js';
 import { icon, buyIcon } from './icons.js';
 import { NEWS, showNews } from './news.js';
@@ -11,7 +11,7 @@ import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEV
 import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos } from './charts.js';
-import { pastOf, moneyPoints, cigsIn, normGarden, gardenKeys, gardenOf, settle, missed, runOf, runList, beatBest } from './totals.js';
+import { pastOf, moneyPoints, cigsIn, normGarden, gardenKeys, gardenOf, settle, lastSmoke, missed, runOf, runList, beatBest } from './totals.js';
 import { BINS, binOf, ENOUGH, placeOf, rowsOf, shortRows } from './rank.js';
 import { HELP } from './help.js';
 import { GROW, sproutOf, sproutSvg, coinsOf, CASH, cashOf, cashSvg, layCash, pieces, SLOTS, PIGS, pigOf, pigArt, heapSvg } from './widgets.js';
@@ -21,7 +21,7 @@ import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.7.2';
+const APP_VERSION = '2.7.3';
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -107,7 +107,7 @@ const ls = {
 const el = () => S && S.quitAt ? Date.now() - S.quitAt : 0;
 const perCig = () => (S.price || 0) / (S.perPack || 20);
 const cigsAt = e => Math.max(0, Math.floor(e / DAY * (S.perDay || 0)));
-// 이번 도전만 센 값(보상 계산에 써요)과 지난 도전까지 합친 값
+// 이번 도전만 센 값과 지난 도전까지 합친 값(누적). 누적은 나 탭의 누적 기록에만 보여 줘요. 다른 탭은 마지막으로 피운 뒤부터 센 gCigs, gWon, gLogs를 써요
 const curCigs = () => cigsAt(el()), curSaved = () => curCigs() * perCig();
 let pastMemo = null, pastKey = '';
 function past() {
@@ -178,8 +178,7 @@ function renderHome() {
   const now = new Date();
   $('#today').textContent = fmtDay(now.getTime()) + ' ' + WD[now.getDay()] + '요일';
   renderClock(); renderSky();
-  const ok = C.filter(x => x.outcome === 'resisted').length;
-  put('#stats', [[won(saved()), past().runs.length || garden().at > S.quitAt ? '총 지킨 돈' : '지킨 돈'], past().runs.length ? [num(freeDays()) + '일', '총 금연'] : [num(unsmoked()) + '개비', '안 피움'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join(''));
+  put('#stats', [[won(gWon()), '지킨 돈'], [num(gCigs()) + '개비', '안 피움'], [num(okCount(gLogs())) + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join(''));
   put('#week', weekHtml());
   renderSprout(); renderPig(); renderDay();
   const rd = ladSt().find(x => x.ready), cl = $('#claimCard'); cl.hidden = !rd;
@@ -199,6 +198,9 @@ function renderHomeList() {
 const garden = () => gardenOf({ quitAt: S.quitAt, logs: C, gd: S.gd, now: Date.now() });
 const checkDays = () => gardenKeys(S.checkins, garden()).length;
 const gTime = () => Date.now() - garden().at, gCigs = () => cigsIn(gTime(), S.perDay), gWon = () => gCigs() * perCig();
+// 마지막으로 피운 뒤의 욕구 기록과, 다시 시작한 적이 있는지
+const gLogs = () => { const at = garden().at; return C.filter(x => x.at > at); }, okCount = L => L.filter(x => x.outcome === 'resisted').length;
+const again = () => S.attempts.length > 0 || lastSmoke(C, Date.now()) > 0;
 // 2.7.1 전에 피운 기록이 있는 사람: 앱을 열 때 한 번만 정리해요. S.tidy는 일수를, S.gd는 식물과 저금통을 이미 정리했다는 표시예요
 function tidy() {
   if (!S || !S.quitAt) return;
@@ -207,13 +209,14 @@ function tidy() {
     if (L.length) { S.reach = Math.max(S.reach || 0, S.best || 0, el()); L.forEach(splitAt); S.bestAck = el() > S.best ? S.quitAt : 0; ls.set('quit-push-dirty', '1'); }
     S.tidy = 1; save(true);
   }
+  if (S.tidy !== 2) { S.tidy = 2; ls.set('quit-push-dirty', '1'); save(true); } // 2.7.3: 웹 응원 알림의 금액도 마지막으로 피운 뒤로 바꿔 보내요
   if (S.gd) return;
   const x = settle({ quitAt: S.quitAt, logs: C, checkins: S.checkins, again: S.attempts.length > 0 || S.resets > 0, pig: S.pig, total: unsmoked(), perDay: S.perDay, now: Date.now() });
   if (x) { S.gd = x.gd; S.pig = x.pig; save(true); }
 }
-// 그때 다시 시작한 것으로 바꿔요. 보상으로 쓸 돈은 그대로이고, 그 흡연 기록을 지우면 되돌아가요
+// 그때 다시 시작한 것으로 바꿔요. 그 흡연 기록을 지우면 되돌아가요
 function splitAt(x) {
-  const L = lad(), money = pot(), at = +x.at;
+  const L = lad(), money = bankOf(L, curSaved()), at = +x.at;
   S.undo = { id: x.id, end: at, quitAt: S.quitAt, best: S.best, bestAck: S.bestAck, seen: S.seen, pig: S.pig, gd: S.gd, broken: S.pledge.broken, carry: L.carry, claimed: L.claimed, celebrated: L.celebrated };
   S.attempts = [...S.attempts, { start: S.quitAt, end: at, perDay: S.perDay, perCig: perCig() }].slice(-200); S.best = Math.max(S.best || 0, at - S.quitAt);
   S.resets = (S.resets || 0) + 1; S.quitAt = at; S.seen = 0; L.claimed = {}; L.celebrated = {}; L.carry = Math.round(money - curSaved() * (Number(L.ratio) || .5));
@@ -566,8 +569,8 @@ let cheerCur = '', cheerTab = 'all';
 function cheerCtx() {
   const P = S.pledge, tt = topTrigger();
   return {
-    e: el(), perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: past().cigs, pastWon: past().won, tone: S.notify.tone, now: Date.now(), hour: new Date().getHours(), wd: new Date().getDay(), coins: coins().won > 0,
-    resisted: C.filter(x => x.outcome === 'resisted').length, logged: C.length,
+    e: el(), perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: 0, pastWon: 0, tone: S.notify.tone, now: Date.now(), hour: new Date().getHours(), wd: new Date().getDay(), coins: coins().won > 0,
+    resisted: okCount(gLogs()), logged: gLogs().length,
     cravDrop: (cd => cd.pct > 0 ? cd : null)(cravDrop()), checkStreak: checkStreak(),
     vows: {
       reasons: S.reasons, note: S.note, reward: nextReward(lad()),
@@ -640,17 +643,17 @@ function lad() {
   for (const s of STEPS) if (!L.items[s.id]) L.items[s.id] = { name: '', price: defaultPrice(s, daily(), L.ratio || 0.5) };
   return L;
 }
-const ladSt = () => ladderState(lad(), Math.max(0, el()), curSaved(), daily());
-const pot = () => potOf(lad(), curSaved());
+const ladSt = () => ladderState(lad(), Math.max(0, el()), gWon(), daily());
+const pot = () => potOf(lad(), gWon());
 const buyByName = name => BUYS.find(b => b.name === name);
 const stepIcon = x => { const b = x.name && buyByName(x.name); return b ? buyIcon(b.id) : icon('gift'); };
-const movedNow = () => movedSum(S.moves.filter(m => m.at >= firstStart()));
-const unmoved = () => Math.max(0, Math.round(saved()) - movedNow());
+const movedNow = () => movedSum(S.moves.filter(m => m.at >= garden().at));
+const unmoved = () => Math.max(0, Math.round(gWon()) - movedNow());
 
 function renderReward() {
   const e = Math.max(0, el()), ds = daily(), hz = HORIZONS.find(x => x.id === horizon), at = e + hz.days * DAY;
-  const money = past().won + cigsAt(at) * perCig();
-  $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : '지금까지 지킨 돈';
+  const money = cigsIn(Math.max(0, gTime()) + hz.days * DAY, S.perDay) * perCig();
+  $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : again() ? '마지막으로 피운 뒤 지킨 돈' : '지금까지 지킨 돈';
   $('#mBig').innerHTML = num(money) + '<em>원</em>';
   renderNextCig();
   renderMoneyChart(e, at, money);
@@ -676,9 +679,12 @@ function renderReward() {
     const s = benefitState(b, e);
     return '<button class="row tap" data-act="benefit" data-id="' + b.id + '">' + gl(icon(b.icon), s.ready ? '' : 'off') + '<span class="rt"><b>' + esc(b.title) + '</b><small>' + esc(b.sub) + '</small></span>' + (s.ready ? '' : '<span class="val">D-' + s.left + '</span>') + CHEV + '</button>';
   }).join(''));
-  const done = S.rewardsDone || [];
-  $('#rwDone').hidden = !done.length || !more.lad;
-  $('#rwDone').innerHTML = '<div class="row"><span class="rt"><b>받은 보상</b></span><span class="val">' + esc(won(done.reduce((a, x) => a + (x.price || 0), 0))) + '</span></div>' + done.slice().reverse().map(x => '<div class="row"><span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(fmtDay(x.at)) + '</small></span><span class="val">' + esc(won(x.price)) + '</span></div>').join('');
+  const done = (S.rewardsDone || []).filter(x => x.at >= garden().at);
+  $('#rwDone').hidden = !done.length || !more.lad; $('#rwDone').innerHTML = doneRows(done);
+}
+// 받은 보상: 보상 탭에는 마지막으로 피운 뒤의 것만, 누적 기록에는 모두
+function doneRows(done) {
+  return '<div class="row"><span class="rt"><b>받은 보상</b></span><span class="val">' + esc(won(done.reduce((a, x) => a + (x.price || 0), 0))) + '</span></div>' + done.slice().reverse().map(x => '<div class="row"><span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(fmtDay(x.at)) + '</small></span><span class="val">' + esc(won(x.price)) + '</span></div>').join('');
 }
 /* 영수증: 보상 탭을 열고 영수증이 보이면 한 번 출력해요. 누르면 다시 출력해요. */
 let rcAt = Date.now(), rcDone = false;
@@ -690,15 +696,12 @@ function barcode(s) {
   return '<svg class="rc-bar" viewBox="0 0 ' + x + ' 40" preserveAspectRatio="none" aria-hidden="true">' + h + '</svg>';
 }
 function renderReceipt() {
-  const n = unsmoked(), hide = !n; $('#receipt').hidden = $('#rcH').hidden = hide; $('#moveRow').innerHTML = rowBtn('move', 'won', '저축 계좌로 옮긴 돈', '', won(movedNow())); $('#moveRow').hidden = hide; if (hide) return;
-  // 한 개비 값이 같은 도전끼리 한 줄로 묶어요
-  const by = new Map(), add = (unit, k, w) => { if (!k) return; const u = Math.round(unit), r = by.get(u) || { n: 0, w: 0 }; r.n += k; r.w += w; by.set(u, r); };
-  past().runs.forEach(r => add(r.unit, r.cigs, r.won)); add(perCig(), curCigs(), curSaved());
-  const d = new Date(rcAt), no = toDateInput(rcAt).replace(/-/g, '') + String(Math.max(0, Math.floor(freeDays()))).padStart(4, '0'), kv = (k, v, c) => '<span class="rc-kv' + (c ? ' ' + c : '') + '"><span>' + k + '</span><span>' + v + '</span></span>';
-  put('#rcPaper', '<b class="rc-t">영 수 증</b><span class="rc-c">노담 · 안 산 담배</span>' + kv('발행', fmtDot(rcAt) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())) + kv('기간', fmtDot(firstStart()) + ' ~ ' + fmtDot(rcAt).slice(5)) +
+  const n = gCigs(), hide = !n; $('#receipt').hidden = $('#rcH').hidden = hide; $('#moveRow').innerHTML = rowBtn('move', 'won', '저축 계좌로 옮긴 돈', '', won(movedNow())); $('#moveRow').hidden = hide && !S.moves.length; if (hide) return;
+  const d = new Date(rcAt), no = toDateInput(rcAt).replace(/-/g, '') + String(Math.max(0, Math.floor(gTime() / DAY))).padStart(4, '0'), kv = (k, v, c) => '<span class="rc-kv' + (c ? ' ' + c : '') + '"><span>' + k + '</span><span>' + v + '</span></span>';
+  put('#rcPaper', '<b class="rc-t">영 수 증</b><span class="rc-c">노담 · 안 산 담배</span>' + kv('발행', fmtDot(rcAt) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())) + kv('기간', fmtDot(garden().at) + ' ~ ' + fmtDot(rcAt).slice(5)) +
     '<span class="rc-l"></span><span class="rc-g hd"><span>품목</span><span>단가</span><span>수량</span><span>금액</span></span><span class="rc-l"></span>' +
-    [...by].map(([u, r]) => '<span class="rc-g"><span>담배 1개비</span><span>' + num(u) + '</span><span>' + num(r.n) + '</span><span>' + num(r.w) + '</span></span>').join('') + '<span class="rc-l"></span>' +
-    kv('갑으로 세면', (n / (S.perPack || 20)).toFixed(1) + '갑') + kv('되찾은 시간', mins(n * CIG_MIN)) + '<span class="rc-l"></span>' + kv('합계', won(saved()), 'tot') + kv('결제한 돈', '0원') + '<span class="rc-l"></span>' + barcode(no) + '<span class="rc-c sm">' + no.replace(/(\d{4})(?=\d)/g, '$1 ') + '</span><span class="rc-c">사지 않아 주셔서 고맙습니다</span>');
+    '<span class="rc-g"><span>담배 1개비</span><span>' + num(Math.round(perCig())) + '</span><span>' + num(n) + '</span><span>' + num(gWon()) + '</span></span><span class="rc-l"></span>' +
+    kv('갑으로 세면', (n / (S.perPack || 20)).toFixed(1) + '갑') + kv('되찾은 시간', mins(n * CIG_MIN)) + '<span class="rc-l"></span>' + kv('합계', won(gWon()), 'tot') + kv('결제한 돈', '0원') + '<span class="rc-l"></span>' + barcode(no) + '<span class="rc-c sm">' + no.replace(/(\d{4})(?=\d)/g, '$1 ') + '</span><span class="rc-c">사지 않아 주셔서 고맙습니다</span>');
 }
 function printReceipt() {
   rcDone = true; rcAt = Date.now(); renderReceipt(); const p = $('#rcPaper'); p.classList.remove('wait'); if (quiet.matches || !p.animate) return;
@@ -712,10 +715,10 @@ const CHECK_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d
 let mModel = null;
 function renderMoneyChart(e, at, money) {
   const box = $('#mChart'); box.hidden = money <= 0; mModel = null; if (money <= 0) return;
-  const now = Date.now(), start = Math.min(now, firstStart()), o = { start, now, end: now + (at - e), saved: saved(), money, pts: moneyPoints(past(), S.quitAt, now, saved()) };
+  const now = Date.now(), start = Math.min(now, garden().at), o = { start, now, end: now + (at - e), saved: gWon(), money };
   mModel = moneyModel(o); const yr = at - e > 300 * DAY;
   box.innerHTML = moneyChart(o, [fmtMD(o.start), at > e ? (yr ? fmtDot(o.end).slice(0, 7) : fmtMD(o.end)) : '오늘']);
-  box.setAttribute('aria-label', fmtDay(o.start) + '부터 모인 돈, 오늘 ' + won(saved()) + (at > e ? ', ' + fmtDay(o.end) + ' ' + won(money) : ''));
+  box.setAttribute('aria-label', fmtDay(o.start) + '부터 모인 돈, 오늘 ' + won(gWon()) + (at > e ? ', ' + fmtDay(o.end) + ' ' + won(money) : ''));
 }
 function moneyScrub(ev) {
   const plot = $('#mChart .plot'); if (!plot || !mModel) return;
@@ -731,9 +734,9 @@ function renderNextCig() {
   if (mHold) return;
   const hz = HORIZONS.find(x => x.id === horizon), e = el();
   let t;
-  if (hz.days) t = fmtDate(Date.now() + hz.days * DAY) + ' · 지금보다 ' + won(cigsAt(Math.max(0, e) + hz.days * DAY) * perCig() - curSaved()) + ' 더';
+  if (hz.days) t = fmtDate(Date.now() + hz.days * DAY) + ' · 지금보다 ' + won(cigsIn(Math.max(0, gTime()) + hz.days * DAY, S.perDay) * perCig() - gWon()) + ' 더';
   else if (e < 0 || !S.perDay) t = '하루 ' + won(daily()) + '씩 모여요';
-  else t = left((curCigs() + 1) / S.perDay * DAY - e) + ' 뒤 +' + won(perCig()) + ' · 하루 ' + won(daily());
+  else t = left((gCigs() + 1) / S.perDay * DAY - gTime()) + ' 뒤 +' + won(perCig()) + ' · 하루 ' + won(daily());
   $('#mSub').textContent = t;
 }
 let stepId = null;
@@ -776,14 +779,14 @@ function openBenefit(id) {
 }
 // 새 음식 값이 모이면 알려 주고 다음 목표로 넘어가요
 function checkFood() {
-  const lf = lastFood(saved()), seen = FOODS.findIndex(b => b.id === S.foodSeen), now = lf ? FOODS.indexOf(lf) : -1;
+  const lf = lastFood(gWon()), seen = FOODS.findIndex(b => b.id === S.foodSeen), now = lf ? FOODS.indexOf(lf) : -1;
   if (now === seen) return;
   const first = S.foodSeen === undefined;
   S.foodSeen = lf ? lf.id : ''; save();
   if (!first && now > seen) toast(lf.name + ' 값이 모였어요');
 }
 function renderBuys() {
-  const s = saved(), ds = daily(); let lo = 0, h = '';
+  const s = gWon(), ds = daily(); let lo = 0, h = '';
   for (const band of BANDS) {
     const rows = BUYS.filter(b => b.price > lo && b.price <= band.max).sort((a, b) => a.price - b.price); lo = band.max;
     h += '<h3 class="ch-h">' + esc(band.name) + '</h3><ul class="rows inset buy-list">' + rows.map(b => {
@@ -1196,22 +1199,26 @@ function cravChart() {
     columns(B.map((b, i) => ({ ok: b.ok, bad: b.bad, label: i === 0 ? fmtMD(b.from) : i === n - 1 ? (step === 1 ? '오늘' : '이번 주') : i === Math.floor(n / 2) ? fmtMD(b.from) : '', tip: when(b) + ' ' + say(b) })), { act: 'cvBar', sel: cvSel }) +
     (C.some(x => x.outcome === 'smoked') ? '<div class="legend"><span><i style="background:var(--g)"></i>참음</span><span><i style="background:var(--c)"></i>피움</span></div>' : '');
 }
+// 상황별 횟수. plan이면 정해 둔 행동도 같이 보여 줘요
+function trigRows(list, plan) {
+  const by = {}; list.forEach(x => { const r = by[x.trigger] = by[x.trigger] || { n: 0, ok: 0 }; r.n++; if (x.outcome === 'resisted') r.ok++; });
+  const T = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 5), mx = T.length ? T[0][1].n : 1;
+  return T.map(([k, r]) => '<li><div class="tn"><b>' + esc(TN[k] || '기타') + '</b><span>' + r.n + '번' + (r.ok < r.n ? ' 중 ' + r.ok + '번 참음' : '') + '</span></div>' + hbar([[r.ok, 'ok'], [r.n - r.ok, 'bad']], mx) + (!plan ? '' : S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">행동 정하기</button>' : '') + '</li>').join('');
+}
 const HB = ['0~4시', '4~8시', '8~12시', '12~16시', '16~20시', '20~24시'];
 let logAll = false;
 function renderCrav() {
-  const n = C.length, ok = C.filter(x => x.outcome === 'resisted').length, cd = cravDrop();
-  $('#headline').innerHTML = n ? num(ok) + '번 참음<small>' + num(n) + '번 중</small>' : '아직 기록 없음';
+  const R = gLogs(), n = C.length, rn = R.length, cd = cravDrop();
+  $('#headline').innerHTML = n ? num(okCount(R)) + '번 참음' + (again() ? '<small class="bl">마지막으로 피운 뒤</small>' : '') : '아직 기록 없음';
   $('#cravChart').innerHTML = n ? cravChart() : '<p class="cap" style="margin-top:6px">피우고 싶을 때 빨간 버튼을 누르면 여기에 쌓여요.</p>';
   const dr = $('#drop'); dr.hidden = !!(cd.wait || cd.few); if (!dr.hidden) dr.textContent = cd.pct > 0 ? '첫 주보다 하루 평균 ' + cd.pct + '% 줄었어요' : cd.pct < 0 ? '첫 주보다 하루 평균 ' + -cd.pct + '% 늘었어요' : '첫 주와 비슷해요';
   $('#manualForm').hidden = !more.man; $('#manBtn').setAttribute('aria-expanded', more.man);
-  $('#pat').hidden = $('#whenCard').hidden = $('#logCard').hidden = !n;
+  $('#pat').hidden = $('#whenCard').hidden = !rn; $('#logCard').hidden = !n;
   if (!n) { $('#log').innerHTML = ''; return; }
-  const by = {}; C.forEach(x => { const r = by[x.trigger] = by[x.trigger] || { n: 0, ok: 0 }; r.n++; if (x.outcome === 'resisted') r.ok++; });
-  const T = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 5), mx = T[0][1].n;
-  $('#patT').innerHTML = T.map(([k, r]) => '<li><div class="tn"><b>' + esc(TN[k] || '기타') + '</b><span>' + r.n + '번' + (r.ok < r.n ? ' 중 ' + r.ok + '번 참음' : '') + '</span></div>' + hbar([[r.ok, 'ok'], [r.n - r.ok, 'bad']], mx) + (S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">행동 정하기</button>' : '') + '</li>').join('');
-  const { hour } = whenCounts(C), ph = peaksOf(hour);
+  $('#patT').innerHTML = trigRows(R, true);
+  const { hour } = whenCounts(R), ph = peaksOf(hour);
   // 기록이 적거나 가장 많은 칸이 셋 이상이면 어느 때라고 말하지 않아요
-  if (n < 3 || ph.length > 2) ph.length = 0;
+  if (rn < 3 || ph.length > 2) ph.length = 0;
   $('#whenH').textContent = !ph.length ? '시간대' : ph.map(i => HB[i]).join(', ') + '에 가장 많아요';
   $('#patH').innerHTML = columns(hour.map((v, i) => ({ ok: v, label: i * 4 + '시', tip: HB[i] + ' ' + v + '번' })), { hot: ph });
   $('#log').innerHTML = C.slice(0, logAll ? 100 : 5).map(x => '<li><span class="w">' + esc(fmtShort(x.at)) + '</span><span class="t">' + esc(TN[x.trigger] || '기타') + '</span><span class="' + (x.outcome === 'smoked' ? 'bad' : 'ok') + '">' + (x.outcome === 'smoked' ? '피움' : '참음') + '</span><button class="x" data-act="delc" data-id="' + esc(x.id) + '" aria-label="삭제">×</button></li>').join('');
@@ -1234,10 +1241,12 @@ function renderCal() {
     h += '<span class="cd2 ' + (s === 'ck' ? 'fr ckd' : s === '' ? 'off' : s) + (dayKey(t0) === tk ? ' td' : '') + '">' + d + '</span>';
   }
   $('#calCard').innerHTML = h + '</div><div class="cal-sum"><span class="ck"><i></i>체크한 날<b>' + cnt.ck + '일</b></span><span class="fr"><i></i>담배 없는 날<b>' + (cnt.ck + cnt.fr) + '일</b></span>' + (cnt.sm ? '<span class="sm"><i></i>피운 날<b>' + cnt.sm + '일</b></span>' : '') + '</div>';
-  // 지난 도전과 이번 도전이 이어진 날
+}
+// 지난 도전과 이번 도전이 이어진 날
+function renderTries() {
   const c = $('#tryCard'), all = runs(); c.hidden = all.length < 2; if (c.hidden) return;
   const top = all.find(x => x.best), L = all.slice(0, 5); if (top && !L.includes(top)) L.push(top); const mx = Math.max(top ? top.ms : 0, 1);
-  c.innerHTML = '<h3>이어 온 날<small>총 ' + num(freeDays()) + '일</small></h3>' + L.map(x => '<div class="cmp' + (x.now ? ' me' : '') + '"><span>' + (x.now ? '이번' : fmtMD(x.start) + ' 시작') + '</span>' + hbar([[Math.max(x.ms, mx * .01), x.now ? 'ok' : 'mute']], mx) + '<b>' + lenText(x.ms) + '</b>' + (Number.isFinite(x.grown) || x.best ? '<small>' + (Number.isFinite(x.grown) ? esc(plantName(x.grown) + ' · 저금통 ' + won(x.pig)) : '') + (x.best ? BEST : '') + '</small>' : '') + '</div>').join('');
+  c.innerHTML = '<h3>이어 온 날<small>' + num(all.length) + '번 도전</small></h3>' + L.map(x => '<div class="cmp' + (x.now ? ' me' : '') + '"><span>' + (x.now ? '이번' : fmtMD(x.start) + ' 시작') + '</span>' + hbar([[Math.max(x.ms, mx * .01), x.now ? 'ok' : 'mute']], mx) + '<b>' + lenText(x.ms) + '</b>' + (Number.isFinite(x.grown) || x.best ? '<small>' + (Number.isFinite(x.grown) ? esc(plantName(x.grown) + ' · 저금통 ' + won(x.pig)) : '') + (x.best ? BEST : '') + '</small>' : '') + '</div>').join('');
 }
 const BADGES = [
   { id: 'd1', days: 1, name: '첫 하루', t: '1' }, { id: 'd3', days: 3, name: '3일', t: '3' }, { id: 'd7', days: 7, name: '1주', t: '7' }, { id: 'd14', days: 14, name: '2주', t: '14' },
@@ -1279,6 +1288,7 @@ const rowBtn = (act, ic, title, small, val) => '<button class="row tap" data-act
 function pledgeState() { const P = S.pledge; if (!(P.amount > 0 && P.holder)) return 'none'; if (P.broken) return 'broken'; if (Date.now() > P.until) return 'done'; return 'active'; }
 function renderMe() {
   const P = S.pledge, ps = pledgeState();
+  $('#meTotal').innerHTML = rowBtn('total', 'stairs', '누적 기록 보기', '금연 ' + num(freeDays()) + '일 · ' + won(saved()));
   $('#meVows').innerHTML = rowBtn('reasons', 'heart', '끊는 이유', S.reasons[0] || '', S.reasons.length ? S.reasons.length + '개' : '적기') +
     rowBtn('note', 'note', '흔들릴 때의 나에게', S.note, S.note ? '' : '적기') +
     rowBtn('letters', 'mail', '편지함', waiting(S.letters, Date.now())[0] ? dayWord(waiting(S.letters, Date.now())[0]) + ' 열려요' : '', S.letters.length ? S.letters.length + '통' : '쓰기') +
@@ -1290,6 +1300,16 @@ function renderMe() {
     rowBtn('cheerAll', 'heart', '문구의 맛', '', TONES[toneOf(S.notify.tone)]) +
     rowBtn('openImport', 'save', '기록 백업') + rowBtn('tour', 'flag', '사용법 다시 보기') + rowBtn('sources', 'book', '근거');
   $('#ver').textContent = '버전 ' + APP_VERSION + ' · 바뀐 내용';
+}
+/* 누적 기록: 지난 도전까지 모두 합친 값은 여기에서만 보여 줘요 */
+function openTotal() {
+  const now = Date.now(), w = saved(), from = Math.min(now, firstStart()), done = S.rewardsDone || [], moved = movedSum(S.moves);
+  $('#ttBig').innerHTML = num(w) + '<em>원</em>'; $('#ttSub').textContent = fmtDate(from) + '부터 지킨 돈';
+  const ch = $('#ttChart'); ch.hidden = w <= 0; if (w > 0) { ch.innerHTML = moneyChart({ start: from, now, end: now, saved: w, money: w, pts: moneyPoints(past(), S.quitAt, now, w) }, [fmtMD(from), '오늘']); ch.setAttribute('aria-label', fmtDay(from) + '부터 오늘까지 ' + won(w)); }
+  $('#ttStats').innerHTML = [[num(freeDays()) + '일', '금연'], [num(unsmoked()) + '개비', '안 피움'], [num(okCount(C)) + '번', C.length + '번 중 참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('');
+  renderTries(); $('#ttTrig').hidden = !C.length; $('#ttTrigL').innerHTML = trigRows(C);
+  $('#ttMore').innerHTML = (moved ? '<div class="row"><span class="rt"><b>저축 계좌로 옮긴 돈</b></span><span class="val">' + esc(won(moved)) + '</span></div>' : '') + (done.length ? doneRows(done) : ''); $('#ttMore').hidden = !moved && !done.length;
+  openOv('#totalSheet');
 }
 function renderReasons() {
   $('#reasons').innerHTML = S.reasons.map((r, i) => '<li><span class="rt"><b>' + esc(r) + '</b></span><button class="x" data-act="delReason" data-i="' + i + '" aria-label="삭제">×</button></li>').join('');
@@ -1432,7 +1452,7 @@ function renderSetup() {
 let sosTrig = null, cdT = null, brT = null, leftS = 180, praised = false;
 function renderSos() {
   const r = S.reasons.slice(0, 2), nx = ladSt().find(x => !x.done && x.price > 0);
-  $('#sosWhy').innerHTML = (S.note ? '<p class="sos-note">' + esc(S.note) + '</p>' : '') + r.map(x => '<span>' + esc(x) + '</span>').join('') + (r.length ? '' : '<span>' + esc(won(saved())) + ' 지켰어요</span>') + (nx && !nx.ready ? '<span>' + esc(nx.name || nx.label + ' 보상') + '까지 ' + nx.daysLeft + '일</span>' : '');
+  $('#sosWhy').innerHTML = (S.note ? '<p class="sos-note">' + esc(S.note) + '</p>' : '') + r.map(x => '<span>' + esc(x) + '</span>').join('') + (r.length ? '' : '<span>' + esc(won(gWon())) + ' 지켰어요</span>') + (nx && !nx.ready ? '<span>' + esc(nx.name || nx.label + ' 보상') + '까지 ' + nx.daysLeft + '일</span>' : '');
   $('#sosTrig').innerHTML = TRIG.slice(0, 7).map(t => '<button class="chip" data-act="sosTrig" data-k="' + t[0] + '" aria-pressed="' + (sosTrig === t[0]) + '">' + esc(t[1]) + '</button>').join('');
   $('#sosPlan').textContent = sosTrig && S.plans[sosTrig] ? S.plans[sosTrig] : '';
 }
@@ -1442,7 +1462,7 @@ function breathe(inh) {
 }
 // 안 피우기로 하고 돌아왔으면 제목 자리에서 3분 동안 칭찬해요
 function renderPraise() {
-  const h = $('#sosT'), t = praised ? praiseAt(S.notify.tone, 180 - leftS, C.filter(c => c.outcome === 'resisted').length).replace(/([.?]) /, '$1\n') : '3분만 버텨요';
+  const h = $('#sosT'), t = praised ? praiseAt(S.notify.tone, 180 - leftS, okCount(gLogs())).replace(/([.?]) /, '$1\n') : '3분만 버텨요';
   h.classList.toggle('praise', praised); if (h.textContent === t) return;
   h.textContent = t; if (praised) { h.style.animation = 'none'; void h.offsetWidth; h.style.animation = ''; }
 }
@@ -1490,15 +1510,15 @@ document.addEventListener('keydown', e => {
 $$('.ov').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeOv('#' + o.id); }));
 
 // 다시 시작: 금연 일수, 식물, 저금통은 처음으로 돌아가고, 그때까지의 모습은 도전 기록에 남아요.
-// 총 지킨 돈, 참은 기록, 별, 배지, 편지는 그대로예요. smoked가 있으면 그 욕구 기록을 지워서 되돌릴 수 있어요.
+// 누적 기록, 별, 배지, 편지는 그대로예요. smoked가 있으면 그 욕구 기록을 지워서 되돌릴 수 있어요.
 function restart() {
-  const now = Date.now(), e = el(), L = lad(), keep = Math.round(pot()), hit = slipAt, id = 'l' + now, on = checkedToday();
+  const now = Date.now(), e = el(), L = lad(), keep = Math.round(bankOf(L, curSaved())), hit = slipAt, id = 'l' + now, on = checkedToday();
   closeOv('#slip'); closeOv('#settings');
   S.undo = hit ? { id, end: now, quitAt: S.quitAt, best: S.best, bestAck: S.bestAck, seen: S.seen, pig: S.pig, gd: S.gd, broken: S.pledge.broken, carry: L.carry, claimed: L.claimed, celebrated: L.celebrated } : null;
   if (S.quitAt && S.quitAt < now) S.attempts = [...S.attempts, runOf({ ...curRun(), pig: gWon(), end: now })].slice(-200);
   if (e > 0) S.best = Math.max(S.best || 0, e);
   if (hit && pledgeState() === 'active') S.pledge.broken = true;
-  // 보상 날짜만 1주부터 다시 세고, 보상으로 쓰지 않은 돈은 이어져요
+  // 보상 날짜와 보상으로 쓸 돈도 처음부터 다시 세요. 남긴 돈은 carry에 적어만 둬요
   L.carry = keep; L.claimed = {}; L.celebrated = {};
   S.resets = (S.resets || 0) + 1; S.quitAt = now; S.seen = 0; S.gd = { at: now, skip: on ? todayKey() : '' }; S.pig = 0; laid = null; slipAt = null;
   if (hit) addCraving({ id, trigger: hit, outcome: 'smoked' });
@@ -1579,7 +1599,7 @@ function pushPayload(sub) {
   const N = S.notify, tt = topTrigger();
   return {
     subscription: sub.toJSON ? sub.toJSON() : sub,
-    quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: past().cigs, pastWon: Math.round(past().won),
+    quitAt: S.quitAt, perDay: S.perDay, price: S.price, perPack: S.perPack, pastN: 0, pastWon: 0,
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul',
     openedAt: Date.now(),
     checkedDay: S.checkins[S.checkins.length - 1] || '', todos: reminders(S.tasks, Date.now()), letters: letterTimes(S.letters, Date.now()),
@@ -1763,7 +1783,7 @@ const ACTS = {
   letters: openBox, letterNew: () => { closeOv('#boxSheet'); openLetter(); }, letterHide: () => { S.letterHide = true; save(true); renderHome(); }, letterSeal: sealLetter, letterRead: b => readLetter(b.dataset.id), letterReply: () => { closeOv('#mailSheet'); openLetter(); }, letterDel: b => delLetter(b.dataset.id),
   ltDay: b => { ltDay = +b.dataset.t; renderLetter(); }, ltStart: b => { const t = $('#ltText'), v = t.value; t.value = (v && !/\n$/.test(v) ? v + '\n' : v) + STARTS[+b.dataset.i]; ltDraft = t.value; renderLetter(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   pigBuys: () => { closeOv('#pigSheet'); renderBuys(); openOv('#buySheet'); },
-  sos: () => startSos(), close: b => closeOv(b.dataset.ov), checkin,
+  total: openTotal, sos: () => startSos(), close: b => closeOv(b.dataset.ov), checkin,
   horizon: b => { horizon = b.dataset.t; renderReward(); },
   buys: () => { renderBuys(); openOv('#buySheet'); },
   step: b => openStep(b.dataset.id), stepSave: saveStep,
@@ -1787,7 +1807,7 @@ const ACTS = {
   sosOk: () => { closeOv('#sos'); toast('잘 버텼어요'); addCraving({ trigger: sosTrig, outcome: 'resisted' }); },
   sosFail: () => { const t = sosTrig || 'other'; closeOv('#sos'); stay(t); },
   stayNo: () => { const t = slipAt; closeOv('#stay'); startSos(true); PLATFORM.tap(); if (t !== 'other') { sosTrig = t; renderSos(); } }, staySmoked: () => { const t = slipAt; closeOv('#stay'); slip(t); },
-  restart, wipe, askRestart: () => { closeOv('#settings'); slip(); }, slipNo: () => { const t = slipAt; closeOv('#slip'); if (t) toast('기록하지 않았어요'); }, best: openBest, news: openNews, newsOk, runs: () => { closeOv('#bestSheet'); setTab('log', 'cal'); },
+  restart, wipe, askRestart: () => { closeOv('#settings'); slip(); }, slipNo: () => { const t = slipAt; closeOv('#slip'); if (t) toast('기록하지 않았어요'); }, best: openBest, news: openNews, newsOk, runs: () => { closeOv('#bestSheet'); openTotal(); },
   reasons: () => { dqAuto('reasons'); renderReasons(); openOv('#reasonSheet'); }, sugReason: b => addReason(b.dataset.v),
   delReason: b => { S.reasons.splice(+b.dataset.i, 1); save(true); renderReasons(); syncPushSoon(); },
   note: () => { $('#noteIn').value = S.note || ''; openOv('#noteSheet'); }, plans: openPlans, pledge: openPledge,

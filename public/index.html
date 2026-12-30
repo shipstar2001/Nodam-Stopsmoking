@@ -133,7 +133,6 @@
       </div>
       <div class="stack" data-sub="cal" hidden>
         <section class="card" id="calCard"></section>
-        <section class="card" id="tryCard" hidden></section>
         <section class="card"><h3>배지<small id="badgeN"></small></h3><div id="badgeNext"></div><ul class="badges" id="badges"></ul><button class="link left" id="bdMore" data-act="more" data-k="bd"></button></section>
       </div>
     </div>
@@ -141,6 +140,7 @@
     <!-- 나 -->
     <div class="view" data-view="me" hidden>
       <div class="lt"><h1>나</h1></div>
+      <section class="group" id="meTotal"></section>
       <section class="group" id="meVows"></section>
       <h2 class="sec" id="todoH">할 일</h2>
       <section class="group" id="todo"></section>
@@ -184,7 +184,7 @@
   <h2 id="slipT" class="big-t">다시 시작할까요?</h2>
   <p class="cap" id="slipBest"></p>
   <div class="stats keep" id="slipKeep"></div>
-  <p class="cap">이 세 가지는 처음으로 돌아가요. 지난 기록과 총 지킨 돈, 별, 배지는 남아요.</p>
+  <p class="cap">이 세 가지는 처음으로 돌아가요. 나 탭의 누적 기록과 별, 배지는 남아요.</p>
   <div id="slipPledge"></div>
   <button class="btn pri wide big" data-act="restart">다시 시작</button>
   <button class="link" data-act="slipNo" id="slipNo">잘못 눌렀어요</button>
@@ -218,6 +218,16 @@
   <div class="ov-top"><span></span><b></b><button class="done" data-act="close" data-ov="#benefitSheet">완료</button></div>
   <h2 class="big-t" id="bnT"></h2><p class="st-when" id="bnSub"></p>
   <p class="st-text" id="bnText"></p><p class="st-tip" id="bnHow"></p><p class="note" id="bnSrc"></p>
+</div></div>
+
+<div class="ov" id="totalSheet" hidden role="dialog" aria-modal="true" aria-labelledby="ttT"><div class="ov-in">
+  <div class="ov-top"><span></span><b id="ttT">누적 기록</b><button class="done" data-act="close" data-ov="#totalSheet">완료</button></div>
+  <p class="money-big" id="ttBig"></p><p class="cap" id="ttSub"></p>
+  <div class="mchart" id="ttChart" role="img"></div>
+  <div class="stats" id="ttStats"></div>
+  <section class="tt-sec" id="tryCard" hidden></section>
+  <section class="tt-sec" id="ttTrig" hidden><h3>자주 흔들린 상황</h3><ol class="trg" id="ttTrigL"></ol></section>
+  <div class="group in" id="ttMore" hidden></div>
 </div></div>
 
 <div class="ov" id="buySheet" hidden role="dialog" aria-modal="true" aria-labelledby="buyT"><div class="ov-in">
