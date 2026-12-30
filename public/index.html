@@ -93,6 +93,7 @@
       <section class="printer" id="receipt"><div class="slot"></div><button class="rc-win" data-act="rcPrint" aria-label="영수증 다시 출력하기"><span class="rc wait" id="rcPaper"></span></button></section>
       <section class="group" id="moveRow"></section>
       <h2 class="sec">나에게 주는 보상<button class="qh" data-act="help" data-h="ladder" aria-label="나에게 주는 보상 도움말"><i>?</i></button></h2>
+      <section class="card nav-card ask" id="rwAsk" hidden></section>
       <section class="group" id="ladder"></section>
       <div class="sec-foot"><span id="potTxt"></span><label id="ladRt">적립 비율 <select id="ladRatio" class="mini"><option value="0.3">30%</option><option value="0.5">50%</option><option value="0.7">70%</option><option value="1">100%</option></select></label></div>
       <section class="group" id="rwDone" hidden></section>
@@ -167,6 +168,7 @@
   <div class="why" id="sosWhy"></div>
   <p class="plan-out" id="sosPlan"></p>
   <div class="chips scroll" id="sosTrig"></div>
+  <section class="ask" id="sosAsk" hidden></section>
   <div class="row2"><button class="btn sos-ok" data-act="sosOk">참았어요</button><button class="btn sos-no" data-act="sosFail">피웠어요</button></div>
 </div></div>
 
@@ -401,8 +403,9 @@
   <div class="ov-top"><span></span><b id="alT">알림</b><button class="done" data-act="close" data-ov="#alarmSheet">완료</button></div>
   <div class="group in" id="alRows"></div>
   <p class="note" id="alRule"></p>
-  <p class="note" id="alNote">금연 시작일, 마지막 기록과 앱을 연 시각, 고비 시간과 상황, 보상 이름<span id="alNoteTodo">, 알림을 켠 할 일</span><span id="alNoteLetter">, 편지가 열리는 날짜</span>이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
+  <p class="note" id="alNote">금연 시작일, 마지막 기록과 앱을 연 시각, 앱 버전, 고비 시간과 상황, 보상 이름<span id="alNoteTodo">, 알림을 켠 할 일</span><span id="alNoteLetter">, 편지가 열리는 날짜</span>이 알림 서버에 저장돼요. 모두 끄면 바로 지워져요.</p>
   <button class="btn wide tinted" id="alTest" data-act="alTest" hidden>시험 알림 보내기</button>
+  <div class="group in" id="alOut" hidden></div>
 </div></div>
 
 <div class="ov" id="srcSheet" hidden role="dialog" aria-modal="true" aria-labelledby="srT"><div class="ov-in">

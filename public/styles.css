@@ -189,6 +189,9 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:soli
 .nav-card .rt small{font-size:15px}.nav-card .rt b{font-weight:600}.nav-card .rt em{font-style:normal;font-size:13px;font-weight:600;color:var(--ink2)}
 .bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--g);transition:width .5s}
 .ask{display:flex;gap:12px;padding-right:10px}.ask .rt{flex:1;min-width:0}.ask .x{margin-left:-6px}
+#sosAsk{align-items:center;margin-top:14px;padding:10px 6px 10px 14px;border-radius:16px;background:rgba(255,255,255,.12);text-align:left}#sosAsk[hidden]{display:none}#sosAsk .rt b{display:block;font-weight:600}#sosAsk .rt small{color:#a9f0d2}#sosAsk .gl{background:rgba(255,255,255,.14);color:#6fe8b8}#sosAsk .btn{background:#6fe8b8;color:#06251b}#sosAsk .x{color:rgba(255,255,255,.7)}#rwAsk{margin-bottom:12px}
+#sosTrig{flex:none}@media(max-height:710px){#sos.asking .why{display:none}}@media(max-width:340px){#sosAsk .gl{display:none}}
+#alOut{margin-top:12px}#alOut .bad small{color:var(--c)}
 #alarmSheet .row .rt{flex:1;min-width:0}#alarmSheet .note{margin-top:12px}#alarmSheet .btn{margin-top:18px}
 .nav-card .bar{grid-column:2/4;margin-top:10px}
 .claim{display:flex;align-items:center;gap:14px;background:var(--g);color:var(--on)}

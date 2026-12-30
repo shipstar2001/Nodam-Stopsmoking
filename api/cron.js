@@ -1,9 +1,10 @@
 import { allSubs, putSub, delSub, alarmDb } from './_lib/store.js';
 import { send, json } from './_lib/push.js';
 import { plan } from './_lib/plan.js';
-import { run } from './_lib/alarm.js';
+import { run, newsOf } from './_lib/alarm.js';
 import { sendAlarm, tossReady } from './_lib/toss.js';
-import { ALARMS } from '../public/alarms.js';
+import { ALARMS, alarmOf } from '../public/alarms.js';
+import { NEWS } from '../public/news.js';
 
 // Vercel Schedules가 15분마다 부르는 경로. CRON_SECRET이 맞을 때만 일해요.
 export async function GET(request) {
@@ -13,7 +14,7 @@ export async function GET(request) {
   }
   const now = Date.now();
   // 토스 푸시: 인증서를 넣은 뒤부터 보내요. 여기서 문제가 생겨도 웹 알림은 그대로 보내요.
-  const toss = tossReady() ? await run(alarmDb(), sendAlarm, Object.fromEntries(ALARMS.map(a => [a.id, a.code])), now).catch(e => { console.error('toss alarm', e.message); return { error: true }; }) : null;
+  const toss = tossReady() ? await run(alarmDb(), sendAlarm, Object.fromEntries(ALARMS.map(a => [a.id, a.code])), now, { news: newsOf(NEWS, alarmOf('news').code) }).catch(e => { console.error('toss alarm', e.message); return { error: true }; }) : null;
   const subs = await allSubs();
   let sent = 0, removed = 0, failed = 0;
 

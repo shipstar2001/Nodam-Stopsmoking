@@ -5,10 +5,10 @@ import { nextLine, praiseAt, toneOf, TONES } from './lines.js';
 import { STEPS, blankLadder, defaultPrice, ladderState, bankOf, potOf, stepName, nextReward } from './ladder.js';
 import { HORIZONS, basket, CIG_MIN, movedSum, BENEFITS, benefitState } from './rewards.js';
 import { icon, buyIcon } from './icons.js';
-import { NEWS, showNews } from './news.js';
+import { newsFor, showNews } from './news.js';
 import { ADJ, ANI, nameOf } from './names.js';
 import { CHAPTERS, allChapters, blankQuest, dailyOf, levelOf, normQuest, PER_LEVEL, pickDaily, pruneDays, starsOf } from './quests.js';
-import { ALARMS, alarmOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
+import { ALARMS, alarmOf, peakOf, riskWeekOf, trigOf, RISK_HOURS, RECORD_HOURS, RISK_BEFORE } from './alarms.js';
 import { GUIDES, guideOf, REPEATS, IDEAS, DAILY_AID, TIMES, normTask, normTasks, bucket, sorted, isDone, nextKey, streakOf, setDone, toggleStep, addVisit, reminders } from './tasks.js';
 import { moneyModel, moneyChart, cravBins, columns, pairs, hbar, peaksOf, whenCounts, journeyPos } from './charts.js';
 import { pastOf, moneyPoints, cigsIn, normGarden, gardenKeys, gardenOf, settle, lastSmoke, missed, runOf, runList, beatBest } from './totals.js';
@@ -21,7 +21,7 @@ import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.7.3';
+const APP_VERSION = '2.8.0', NEWS = newsFor(PLATFORM.target);
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -56,7 +56,7 @@ const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['quest'
 // 예전 탭 이름과 토스 콘솔에 등록한 화면 주소(home, sos, plan, body, log)를 새 탭으로 이어요
 const OLD = { plan: ['reward'], body: ['log', 'body'], log: ['log', 'crav'], guide: ['me'], sos: ['home'], league: ['quest', 'rank'] };
 
-const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, tasks: [], seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, fr: { key: '', code: '', on: false, names: {}, cheers: 0 }, rk: { key: '', on: false }, gd: null, undo: null, bestAck: 0, pig: 0, since: 0, asked: 0, sent: {}, quest: blankQuest(), alarm: { on: { risk: false, stage: false, reward: false, record: false, todo: false, letter: false, week: false }, riskHour: null, recordHour: 20, hide: false }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, letter: true, week: true, vows: true, tone: 'mid', cheers: 3 }, letters: [], letterHide: false, weekSeen: '' });
+const blank = () => ({ v: 1, quitAt: null, perDay: 10, price: 4500, perPack: 20, best: 0, resets: 0, reasons: [], note: '', reward: { name: '', price: 0, base: 0, celebrated: '' }, rewardsDone: [], pledge: { amount: 0, holder: '', until: 0, broken: false }, plans: { ...DEF_PLANS }, todo: {}, tasks: [], seen: 0, ladder: null, checkins: [], attempts: [], badgesSeen: null, moves: [], lg: { key: '', a: -1, b: -1, on: false, wins: [], v: 1, till: '' }, fr: { key: '', code: '', on: false, names: {}, cheers: 0 }, rk: { key: '', on: false }, gd: null, undo: null, bestAck: 0, pig: 0, since: 0, asked: 0, sent: {}, quest: blankQuest(), alarm: { on: { risk: false, stage: false, reward: false, record: false, todo: false, letter: false, week: false, news: false }, riskHour: null, recordHour: 20, hide: false, askedRisk: false, askedReward: false }, notify: { on: false, milestones: true, dailyHour: 23, cheersOn: true, risk: true, reward: true, nudge: true, letter: true, week: true, vows: true, tone: 'mid', cheers: 3 }, letters: [], letterHide: false, weekSeen: '' });
 const norm = d => {
   const b = blank(), o = Object.assign(b, d || {});
   o.reward = Object.assign(blank().reward, o.reward || {});
@@ -183,7 +183,7 @@ function renderHome() {
   renderSprout(); renderPig(); renderDay();
   const rd = ladSt().find(x => x.ready), cl = $('#claimCard'); cl.hidden = !rd;
   if (rd) cl.innerHTML = gl(stepIcon(rd)) + '<span class="rt"><b>' + esc(rd.label + ' 보상을 받을 때예요') + '</b><small>' + esc((rd.name ? rd.name + ' · ' : '') + won(rd.price)) + '</small></span>' + CHEV;
-  renderLetterCard(); renderWeekCard(); renderHomeList(); renderCheer(); renderBest(); renderAlarmAsk(); renderTodoCard();
+  renderLetterCard(); renderWeekCard(); renderHomeList(); renderCheer(); renderBest(); renderAsks(); renderTodoCard();
 }
 // 아래쪽 묶음: 들어가 있는 친구 모임만
 function renderHomeList() {
@@ -334,7 +334,7 @@ function runRows(kind) {
 }
 // 업데이트한 뒤 처음 연 날에 바뀐 내용을 오늘 탭 맨 위에 보여 줘요. 새로 시작한 사람에게는 보여 주지 않아요.
 function renderNews() {
-  const c = $('#newsCard'), on = showNews(S.news, S.newsDay, todayKey()); c.hidden = !on; if (!on) return false;
+  const c = $('#newsCard'), on = showNews(S.news, S.newsDay, todayKey(), NEWS.v); c.hidden = !on; if (!on) return false;
   $('#vowCard').hidden = true;
   put('#newsCard', '<div class="nw-t"><b>새로워졌어요</b><span>' + NEWS.v + '</span></div><ul>' + NEWS.items.slice(0, 3).map(x => '<li>' + icon(x[0]) + '<span>' + esc(x[1]) + '</span></li>').join('') + '</ul><div class="nw-b"><button class="btn small tinted" data-act="news">자세히</button><button class="btn small pri" data-act="newsOk">확인</button></div>');
   return true;
@@ -757,6 +757,7 @@ function stepHint() {
 }
 function saveStep() {
   lad().items[stepId] = { name: $('#spName').value.trim().slice(0, 30), price: Math.max(0, Math.round(+$('#spPrice').value || 0)) };
+  if (lad().items[stepId].price > 0 && alarmStep() && canAsk('reward')) asking('reward');
   save(true); closeOv('#stepSheet'); renderAll(); syncPushSoon();
 }
 function claimStep(id) {
@@ -1468,10 +1469,10 @@ function renderPraise() {
 }
 function startSos(praise) {
   track('sos_open'); praised = !!praise;
-  stopSos(); sosTrig = null; leftS = 180; renderSos(); renderPraise(); $('#cd').textContent = '3:00'; openOv('#sos'); requestAnimationFrame(() => breathe(true));
+  stopSos(); sosTrig = null; leftS = 180; askNow.risk = false; renderAsks(); renderSos(); renderPraise(); $('#cd').textContent = '3:00'; openOv('#sos'); requestAnimationFrame(() => breathe(true));
   cdT = setInterval(() => {
     leftS--; if (praised) renderPraise();
-    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = '잘 버텼어요'; if (navigator.vibrate) navigator.vibrate(200); S.quest.breaths++; save(true); dqAuto('sos'); renderHome(); renderQuest(); return; }
+    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = '잘 버텼어요'; if (navigator.vibrate) navigator.vibrate(200); S.quest.breaths++; if (canAsk('risk')) asking('risk'); save(true); dqAuto('sos'); renderHome(); renderQuest(); return; }
     $('#cd').textContent = Math.floor(leftS / 60) + ':' + pad(leftS % 60);
   }, 1000);
 }
@@ -1696,23 +1697,20 @@ const alAny = () => alList().some(a => S.alarm.on[a.id]);
 const alKeep = t => { alTok = t; PLATFORM.save(AK, t); };
 const hourText = h => h < 12 ? '오전 ' + h + '시' : h === 12 ? '낮 12시' : '오후 ' + (h - 12) + '시';
 const beforeText = h => { const m = h * 60 - RISK_BEFORE, k = Math.floor(m / 60); return (k < 12 ? '오전 ' : '오후 ') + (k % 12 || 12) + '시 ' + m % 60 + '분'; };
-// 최근 60일 동안 흡연 욕구가 가장 잦은 시각. 앞뒤 한 시간의 기록도 절반씩 더해요.
-function peakHour() {
-  const w = Array(26).fill(0), L = C.filter(x => x.at > Date.now() - 60 * DAY); if (L.length < 3) return null;
-  L.forEach(x => { const h = new Date(x.at).getHours() + 1; w[h] += 1; w[h - 1] += .5; w[h + 1] += .5; });
-  const b = RISK_HOURS.reduce((a, h) => w[h + 1] > w[a + 1] ? h : a); return w[b + 1] ? b : null;
-}
-const alarmHour = () => S.alarm.riskHour !== null ? S.alarm.riskHour : peakHour() !== null ? peakHour() : 13;
-function trigAt(h) {
-  const n = {}; C.forEach(x => { if (x.trigger !== 'other' && Math.abs(new Date(x.at).getHours() - h) <= 1) n[x.trigger] = (n[x.trigger] || 0) + 1; });
-  const r = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return r ? r[0] : 'other';
-}
+// 최근 60일 동안 흡연 욕구가 가장 잦은 시각
+const peakHour = () => peakOf(C, Date.now()), trigAt = h => trigOf(C, h);
+const autoHour = (L = C) => peakOf(L, Date.now(), true); // 토스 알림에 쓰는 시각
+// 기록이 3개보다 적으면 마지막으로 흔들린 시각(기록이 없으면 지금)을 알림을 보낼 수 있는 시각으로 맞춰요
+const lastHour = (L = C) => { const h = new Date(L.length ? L.reduce((a, x) => Math.max(a, x.at), 0) : Date.now()).getHours(); return h < 4 ? RISK_HOURS.at(-1) : Math.min(RISK_HOURS.at(-1), Math.max(RISK_HOURS[0], h)); };
+const alarmHour = L => S.alarm.riskHour !== null ? S.alarm.riskHour : autoHour(L) ?? lastHour(L);
+// 요일마다의 고비 시각. 시각을 직접 골랐으면 매일 그 시각이에요
+const riskWeek = () => S.alarm.riskHour !== null ? null : riskWeekOf(C, Date.now());
 const alarmStep = () => ladSt().find(x => !x.done && !x.ready && x.price > 0); // 다음에 받을 보상
 function alarmState() {
   const h = alarmHour(), n = alarmStep(), pd = daily() * (Number(lad().ratio) || .5);
   const wait = !n ? Infinity : Math.max(n.dayLeft, n.moneyLeft > 0 ? (pd > 0 ? n.moneyLeft / pd + 1 / S.perDay : Infinity) : 0);
   return {
-    quitAt: S.quitAt, on: S.alarm.on, riskHour: h, trig: trigAt(h), recordHour: S.alarm.recordHour,
+    v: APP_VERSION, quitAt: S.quitAt, on: S.alarm.on, riskHour: h, trig: trigAt(h), riskWeek: riskWeek(), recordHour: S.alarm.recordHour,
     checked: S.checkins[S.checkins.length - 1] || '', craveAt: C.reduce((a, x) => Math.max(a, x.at), 0),
     rewardAt: Number.isFinite(wait) ? Date.now() + Math.ceil(wait * DAY) : 0, rewardId: n ? n.id + '|' + n.price + '|' + S.quitAt : '', rewardName: n ? stepName(n) : '', todos: reminders(S.tasks, Date.now()), letters: letterTimes(S.letters, Date.now())
   };
@@ -1744,33 +1742,47 @@ async function alToggle(id, want) {
     try { await alSend(); toast(want ? '알림을 켰어요' : '알림을 껐어요'); if (want) track('alarm_on', { id }); }
     catch (e) { console.warn('alarm', e.message); S.alarm.on[id] = !want; save(true); toast(e.status === 429 ? e.message : '알림 서버에 연결하지 못했어요'); }
   }
-  alBusy = false; renderAlarm(); renderAlarmAsk(); renderMe(); renderWeek(); if (!$('#letterSheet').hidden) renderLetter();
+  alBusy = false; renderAlarm(); renderAsks(); renderMe(); renderWeek(); if (!$('#letterSheet').hidden) renderLetter();
 }
 function renderAlarm() {
   const A = S.alarm, h = alarmHour(), n = alarmStep(), opt = (v, t, on) => '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>';
-  const small = { risk: '15분 전 · ' + beforeText(h), stage: '1일, 3일, 1주, 2주, 한 달…', reward: (n ? stepName(n) : '보상') + ' 값이 모였을 때', record: '기록하지 않은 날에만', todo: '할 일마다 정한 시각', letter: '열리는 날 오전 9시', week: '월요일 오전 9시' };
-  const auto = peakHour();
+  const wk = riskWeek(), today = wk && wk[new Date().getDay()], byDay = !!wk && wk.some(x => x && x.h !== h);
+  const small = { news: '새 버전이 나왔을 때', risk: '15분 전 · ' + (byDay ? '오늘은 ' + beforeText(today ? today.h : h) : beforeText(h)), stage: '1일, 3일, 1주, 2주, 한 달…', reward: (n ? stepName(n) : '보상') + ' 값이 모였을 때', record: '기록하지 않은 날에만', todo: '할 일마다 정한 시각', letter: '열리는 날 오전 9시', week: '월요일 오전 9시' };
+  const auto = autoHour();
   const pick = {
-    risk: '<select class="mini" id="al_risk">' + opt('auto', '자동' + (auto === null ? '' : ' (' + hourText(auto) + ')'), A.riskHour === null) + RISK_HOURS.map(x => opt(x, hourText(x), A.riskHour === x)).join('') + '</select>',
+    risk: '<select class="mini" id="al_risk">' + opt('auto', '자동' + (auto === null ? '' : ' (' + (byDay ? '요일별' : hourText(auto)) + ')'), A.riskHour === null) + RISK_HOURS.map(x => opt(x, hourText(x), A.riskHour === x)).join('') + '</select>',
     record: '<select class="mini" id="al_record">' + RECORD_HOURS.map(x => opt(x, hourText(x), A.recordHour === x)).join('') + '</select>'
   };
   const has = id => alList().some(a => a.id === id); $('#alNoteTodo').hidden = !has('todo'); $('#alNoteLetter').hidden = !has('letter');
-  $('#alRule').textContent = '하루에 두 개까지만 보내고, 3일 동안 앱을 열지 않으면 매일 가는 알림을 멈춰요.' + (has('todo') ? ' 할 일 알림은 정한 시각마다 보내요.' : '');
+  $('#alRule').textContent = '하루에 두 개까지 보내요. 매일 가는 알림은 세 번 이어서 열어 보지 않으면 이틀에 한 번으로 줄고, 3일 동안 앱을 열지 않으면 멈춰요.' + (has('todo') ? ' 할 일 알림은 정한 시각마다 보내요.' : '');
   $('#alRows').innerHTML = alList().map(a => '<label class="row"><span class="rt">' + esc(a.name) + '<small>' + esc(small[a.id]) + '</small></span><input type="checkbox" class="sw" data-al="' + a.id + '"' + (A.on[a.id] ? ' checked' : '') + (alBusy ? ' disabled' : '') + '></label>' +
     (A.on[a.id] && pick[a.id] ? '<label class="row"><span class="rt">' + (a.id === 'risk' ? '자주 흔들리는 시각' : '알림 시각') + '</span>' + pick[a.id] + '</label>' : '')).join('');
-  $('#alTest').hidden = !(PLATFORM.testing && alAny());
+  $('#alTest').hidden = !(PLATFORM.testing && alAny()); if ($('#alTest').hidden) $('#alOut').hidden = true;
 }
-// 흡연 욕구 기록이 3개 쌓이면 오늘 탭에서 한 번 권해요
-function renderAlarmAsk() {
-  const b = $('#alarmAsk'), on = alList().some(a => a.id === 'risk') && !alAny() && !S.alarm.hide && peakHour() !== null; b.hidden = !on; if (!on) return;
-  const h = alarmHour(), k = trigAt(h), w = k === 'other' ? '' : TN[k];
-  b.innerHTML = gl(icon('bell')) + '<span class="rt"><b>' + '고비 전에 알려 줄까요?' + '</b><small>' + (w ? esc(w) + ' · ' : '') + esc(beforeText(h)) + '</small></span><button class="btn small tinted" data-act="alAsk">켜기</button><button class="x" data-act="alHide" aria-label="닫기">×</button>';
+/* 알림을 권하는 자리: 3분을 마쳤을 때 고비 시간, 보상을 정했을 때 보상 달성. 알림마다 한 번만 권해요.
+   3분을 마친 적이 없는 사람에게는 흡연 욕구 기록이 3개 쌓이면 오늘 탭에서 고비 시간을 권해요. */
+const askNow = { risk: false, reward: false }, ASKED = { risk: 'askedRisk', reward: 'askedReward' };
+const canAsk = id => alList().some(a => a.id === id) && !S.alarm.on[id] && !S.alarm[ASKED[id]] && !(id === 'risk' && S.alarm.hide);
+function asking(id) { askNow[id] = true; S.alarm[ASKED[id]] = true; track('alarm_ask', { id }); renderAsks(); }
+const askHtml = (id, t, d) => gl(icon('bell')) + '<span class="rt"><b>' + esc(t) + '</b><small>' + esc(d) + '</small></span><button class="btn small tinted" data-act="alAsk" data-id="' + id + '">켜기</button><button class="x" data-act="alHide" data-id="' + id + '" aria-label="닫기">×</button>';
+function renderAsks() {
+  const put = (el, on, html) => { el.hidden = !on; if (on) el.innerHTML = html(); };
+  const risk = () => { const h = alarmHour(), k = trigAt(h); return [k === 'other' ? '' : TN[k], beforeText(h)].filter(Boolean).join(' · '); };
+  put($('#alarmAsk'), canAsk('risk') && !alAny() && peakHour() !== null, () => askHtml('risk', '고비 전에 알려 줄까요?', risk()));
+  $('#sos').classList.toggle('asking', askNow.risk && !S.alarm.on.risk);
+  put($('#sosAsk'), askNow.risk && !S.alarm.on.risk, () => askHtml('risk', '미리 알려 줄까요?', beforeText(alarmHour([...C, { at: Date.now(), trigger: 'other' }])))); // 방금 흔들린 것은 아직 기록 전이라 더해서 봐요
+  const n = askNow.reward && !S.alarm.on.reward ? alarmStep() : null;
+  put($('#rwAsk'), !!n, () => askHtml('reward', '모이면 알릴까요?', stepName(n)));
 }
 async function alTest() {
-  for (const a of alList().filter(x => S.alarm.on[x.id])) {
-    try { await alPost({ action: 'test', token: alTok, id: a.id, deploymentId: PLATFORM.deploymentId() }); toast(a.name + ' 알림을 보냈어요'); } catch (e) { toast(a.name + ': ' + e.message); }
-    await new Promise(r => setTimeout(r, 1500));
+  const o = $('#alOut'), L = alList().filter(x => S.alarm.on[x.id]).map(a => ({ a, t: '보내는 중' })); const btn = $('#alTest'); btn.disabled = true;
+  const draw = () => { o.hidden = false; o.innerHTML = L.map(x => '<div class="row' + (x.bad ? ' bad' : '') + '"><span class="rt">' + esc(x.a.name) + '<small>' + esc(x.t) + '</small></span></div>').join(''); };
+  draw();
+  for (const x of L) {
+    try { const r = await alPost({ action: 'test', token: alTok, id: x.a.id, deploymentId: PLATFORM.deploymentId() }); x.t = '보냈어요 · ' + (r.push ? '푸시와 알림함' : '알림함에만'); } catch (e) { x.bad = true; x.t = e.message; }
+    draw(); await new Promise(r => setTimeout(r, 1500));
   }
+  btn.disabled = false;
 }
 
 /* ---------- 이벤트 ---------- */
@@ -1814,7 +1826,7 @@ const ACTS = {
   newPledge: () => { S.pledge.broken = false; S.pledge.until = Date.now() + 182 * DAY; save(true); openPledge(); syncPushSoon(); },
   settings: () => { $('#e_quit').value = toLocalInput(S.quitAt); $('#e_per').value = S.perDay; $('#e_price').value = S.price; openOv('#settings'); },
   notify: () => { renderNotify(); openOv('#notifySheet'); }, notifyToggle: () => S.notify.on ? pushOff() : pushOn(), notifyTest: pushTest,
-  alarm: () => { renderAlarm(); openOv('#alarmSheet'); }, alTest, alAsk: () => alToggle('risk', true), alHide: () => { S.alarm.hide = true; save(true); renderAlarmAsk(); },
+  alarm: () => { renderAlarm(); openOv('#alarmSheet'); }, alTest, alAsk: b => alToggle(b.dataset.id || 'risk', true), alHide: b => { if (b.dataset.id === 'risk') S.alarm.hide = true; askNow[b.dataset.id] = false; save(true); renderAsks(); },
   ...TASK_ACTS,
   exportData, openImport: () => { $('#imText').value = ''; $('#imOut').hidden = $('#imCap').hidden = !S; openOv('#importSheet'); }, doImport: () => importFrom($('#imText').value.trim()), sources: () => openOv('#srcSheet'),
   cheerNext: () => { cheerCur = ''; renderCheer(); PLATFORM.tap(); }, cheerAll: () => { cheerTab = 'all'; renderCheerSheet(); openOv('#cheerSheet'); },

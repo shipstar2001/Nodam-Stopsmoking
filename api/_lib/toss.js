@@ -16,7 +16,7 @@ function call(path, body, headers = {}) {
         let j = null; try { j = JSON.parse(t); } catch { }
         if (j && j.resultType === 'SUCCESS') return res(j.success);
         const e = (j && j.error) || {};
-        rej(Object.assign(new Error(e.reason || 'HTTP ' + r.statusCode), { code: e.errorCode || r.statusCode }));
+        rej(Object.assign(new Error(e.reason || 'HTTP ' + r.statusCode), { code: e.errorCode || r.statusCode, http: r.statusCode }));
       });
     });
     q.on('timeout', () => q.destroy(new Error('토스 서버가 응답하지 않아요')));
@@ -32,8 +32,16 @@ export async function exchange(code) {
 }
 // 토스는 성공으로 답해도 아무 데도 도착하지 않았을 수 있어서 건수까지 봐요
 const arrived = r => {
-  if (!((r && r.sentPushCount) || (r && r.sentInboxCount))) throw Object.assign(new Error('도착한 알림이 없어요'), { code: 'NOT_DELIVERED' });
-  return r;
+  if ((r && r.sentPushCount) || (r && r.sentInboxCount)) return r;
+  // 토스는 채널(푸시, 알림함)마다 도착하지 못한 사유를 따로 알려 줘요
+  const why = [...new Set(Object.values((r && r.fail) || {}).flat().map(x => x && x.reachedFailReason).filter(Boolean))].join(', ');
+  throw Object.assign(new Error('도착한 알림이 없어요' + (why ? ': ' + why : '')), { code: 'NOT_DELIVERED' });
 };
+// 시험 알림이 실패했을 때 보여 줄 말. 토스가 알려 준 사유와 코드 뒤에, 어디를 볼지 붙여요
+const LOOK = { 400: '콘솔에 등록한 변수 이름을 확인해 주세요', 401: '알림을 껐다가 다시 켜 주세요', 403: '콘솔에서 승인 상태와 인증서를 확인해 주세요' };
+export function whyFailed(e) {
+  const code = String(e.code || ''), tls = /SSL|TLS|CERT|EPROTO|ECONNRESET/.test(code), look = tls ? '인증서를 확인해 주세요' : LOOK[e.http] || '';
+  return e.message + (code && code !== 'NOT_DELIVERED' && !e.message.includes(code) ? ' (' + code + ')' : '') + (look ? '. ' + look : '');
+}
 export const sendAlarm = async (templateSetCode, anonKey, context) => arrived(await call('/messenger/send-message', { templateSetCode, context }, { 'x-anon-key': anonKey }));
 export const sendTest = async (templateSetCode, anonKey, context, deploymentId) => arrived(await call('/messenger/send-test-message', { templateSetCode, context, deploymentId }, { 'x-anon-key': anonKey }));
