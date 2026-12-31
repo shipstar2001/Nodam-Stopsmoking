@@ -389,6 +389,8 @@ li.done .dot{background:var(--g);border-color:var(--g)}li.done .dot::after{conte
 #totalSheet .money-big{margin-top:14px}#totalSheet .mchart{cursor:default}#totalSheet .stats{grid-template-columns:1fr 1.1fr 1.1fr;margin-top:22px}.tt-sec{margin-top:30px}.tt-sec h3{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}.tt-sec h3 small{font-size:14px;font-weight:400;color:var(--ink2)}#ttMore{margin-top:26px}#ttMore .rt{flex:1}#headline small.bl{display:block;margin:2px 0 0}
 /* 안 피우기로 했을 때 3분 동안 칭찬 */
 #sosT.praise{font-size:24px;min-height:2.7em;display:grid;place-items:center;white-space:pre-line;text-wrap:balance;word-break:keep-all;color:#6fe8b8;animation:praise .5s cubic-bezier(.2,1.3,.4,1)}@keyframes praise{from{opacity:0;transform:scale(.92)}}
+/* 초기화 */
+#wipeSheet .big-t{margin-top:16px}#wipeSheet .cap{margin-top:6px;text-wrap:balance;word-break:keep-all}#wipeSheet .group{margin-top:14px;text-align:left}#wipeSheet .btn{margin-top:14px}#wipeSheet .link{margin-top:10px}#wpKeep{grid-template-columns:.8fr 1.3fr .9fr}
 /* 피우기 전에 한 번 더 */
 #stay .big-t{margin-top:16px}#stay .cap{margin-top:6px}#stay .btn{margin-top:20px}.st-end{margin-top:16px;font-weight:600;color:var(--c)}
 .got2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.got2 li{display:grid;justify-items:center}.got2 i{width:100%;height:138px;border-radius:20px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(#bfe3fb,#e4f4fd 66%,#a5d98c 66%,#8fcc78)}.got2 svg{width:auto;height:112px;max-width:88%}.got2 b{margin-top:10px;font-size:19px;letter-spacing:-.02em}.got2 span{font-size:13px;color:var(--ink2);margin-top:1px}

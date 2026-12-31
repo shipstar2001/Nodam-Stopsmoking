@@ -153,6 +153,7 @@
       </section>
       <h2 class="sec">설정</h2>
       <section class="group" id="meSet"></section>
+      <section class="group" id="meWipe"></section>
       <button class="note center" id="ver" data-act="news"></button>
     </div>
   </main>
@@ -370,8 +371,20 @@
   </div></form>
   <div class="group in">
     <button class="row tap" data-act="askRestart"><span class="tint">지금부터 다시 시작</span></button>
-    <button class="row tap" data-act="wipe" id="wipeBtn"><span class="red">모두 지우기</span></button>
   </div>
+</div></div>
+
+<div class="ov" id="wipeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="wpT"><div class="ov-in center">
+  <h2 id="wpT" class="big-t">모두 지울까요?</h2>
+  <p class="cap">처음 설치한 상태로 돌아가고, 되돌릴 수 없어요.</p>
+  <div class="stats keep" id="wpKeep"></div>
+  <p class="cap" id="wpText"></p>
+  <div class="group in">
+    <button class="row tap" data-act="exportData"><span class="rt"><b>먼저 백업하기</b></span></button>
+    <button class="row tap" data-act="askRestart"><span class="rt"><b>금연 시간만 다시 시작</b><small>누적 기록, 별, 배지, 편지는 남아요</small></span></button>
+  </div>
+  <button class="btn danger wide big" data-act="wipe" id="wipeBtn">모두 지우기</button>
+  <button class="link" data-act="close" data-ov="#wipeSheet">취소</button>
 </div></div>
 
 <div class="ov" id="notifySheet" hidden role="dialog" aria-modal="true" aria-labelledby="ntT"><div class="ov-in">

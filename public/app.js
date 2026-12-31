@@ -21,7 +21,7 @@ import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.8.0', NEWS = newsFor(PLATFORM.target);
+const APP_VERSION = '2.8.1', NEWS = newsFor(PLATFORM.target);
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -1300,6 +1300,7 @@ function renderMe() {
     '<label class="row">' + gl(icon('walk')) + '<span class="rt"><b>정원 움직임</b>' + (calm() && quiet.matches && S.motion === undefined ? '<small>휴대폰의 동작 줄이기에 맞춰 꺼져 있어요</small>' : '') + '</span><input type="checkbox" class="sw" id="gdMove"' + (calm() ? '' : ' checked') + '></label>' +
     rowBtn('cheerAll', 'heart', '문구의 맛', '', TONES[toneOf(S.notify.tone)]) +
     rowBtn('openImport', 'save', '기록 백업') + rowBtn('tour', 'flag', '사용법 다시 보기') + rowBtn('sources', 'book', '근거');
+  $('#meWipe').innerHTML = '<button class="row tap" data-act="askWipe">' + gl(icon('reset'), 'red') + '<span class="rt"><b class="red">초기화</b></span></button>';
   $('#ver').textContent = '버전 ' + APP_VERSION + ' · 바뀐 내용';
 }
 /* 누적 기록: 지난 도전까지 모두 합친 값은 여기에서만 보여 줘요 */
@@ -1550,17 +1551,38 @@ function slip(trig) {
   $('#slipPledge').innerHTML = (trig && st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 돌려받지 않아요</p>' : '') + (trig && S.note ? '<p class="slip-note">' + esc(S.note) + '</p>' : '');
   $('#slipNo').textContent = trig ? '잘못 눌렀어요' : '취소'; openOv('#slip');
 }
-let wipeArmed = false;
-async function wipe() {
-  const t = $('#wipeBtn span');
-  if (!wipeArmed) { wipeArmed = true; t.textContent = '한 번 더 누르면 모두 지워져요'; setTimeout(() => { wipeArmed = false; t.textContent = '모두 지우기'; }, 4000); return; }
-  if (S.fr.on) { try { await frCall({ action: 'leave', key: S.fr.key, code: S.fr.code }); S.fr.on = false; } catch (e) { toast('모임 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
-  if (S.rk.on) { try { await rkCall({ action: 'leave' }); } catch (e) { toast('순위 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
+/* 초기화: 나 탭의 맨 아래 단추. 휴대폰과 서버에 남은 기록을 모두 지우고 처음 설치한 상태로 돌아가요 */
+let wipeAt = 0, wiping = false;
+function askWipe() {
+  $('#wpKeep').innerHTML = [[num(freeDays()) + '일', '금연'], [won(saved()), '지킨 돈'], [num(C.length) + '번', '욕구 기록']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
+  const out = [S.fr.on && '친구 모임', S.rk.on && '순위'].filter(Boolean).join('과 ');
+  $('#wpText').textContent = '식물, 저금통, 보상, 퀘스트, 편지, 할 일, 설정도 지워져요.' + (out ? ' ' + out + '에서도 나가요.' : '');
+  wipeAt = Date.now(); openOv('#wipeSheet');
+}
+// 서버 기록을 먼저 지워요. 하나라도 못 지우면 멈추고 휴대폰 기록은 그대로 둬요. 이미 없는 모임(404)은 지운 것으로 봐요
+async function wipeServer() {
+  const step = async (name, f) => { let t; try { await Promise.race([f(), new Promise((_, no) => { t = setTimeout(() => no(new Error('timeout')), 15e3); })]); } catch (e) { console.warn('wipe', name, e.message); throw new Error(name + ' 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); } finally { clearTimeout(t); } };
+  if (S.fr.on) { await step('모임', () => frCall({ action: 'leave', key: S.fr.key, code: S.fr.code }).catch(e => { if (e.status !== 404) throw e; })); S.fr.on = false; save(true); }
+  if (S.rk.on) { await step('순위', () => rkCall({ action: 'leave' })); S.rk.on = false; save(true); }
   // 없앤 2주 대회에 참가했던 기록도 서버에서 지워요
-  if (S.lg.on) { try { const r = await ask('/api/league', { action: 'leave', key: S.lg.key }, ''); if (!r.ok) throw 0; } catch (e) { toast('대회 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
-  if (alTok) { try { await alSend(true); } catch (e) { toast('알림 기록을 지우지 못했어요. 인터넷에 연결한 뒤 다시 해 주세요'); return; } }
+  if (S.lg.on) { await step('대회', async () => { const r = await ask('/api/league', { action: 'leave', key: S.lg.key }, ''); if (!r.ok) throw new Error(r.status); }); S.lg.on = false; save(true); }
+  if (alTok) await step('알림', () => alSend(true));
   if (S.notify.on) await pushOff(true);
-  S = null; C = []; frV = null; rkV = null; rkAt = 0; laid = null; setCalm(); clearTimeout(saveT); PLATFORM.save(LK, JSON.stringify({ S: null, C: [] })); closeOv('#settings'); tab = 'home'; show();
+}
+async function wipe() {
+  // 시트가 올라오는 동안 두 번 누른 것은 세지 않아요
+  if (wiping || Date.now() - wipeAt < 700) return;
+  const b = $('#wipeBtn'); wiping = b.disabled = true; b.textContent = '지우는 중';
+  try { await wipeServer(); } catch (e) { toast(e.message); return; } finally { wiping = b.disabled = false; b.textContent = '모두 지우기'; }
+  clearTimeout(saveT); clearTimeout(syncT); S = null; C = []; PLATFORM.save(LK, JSON.stringify({ S: null, C: [] }));
+  // 받은 초대, 웹에서 받은 알림 목록, 마지막으로 본 탭도 지워요
+  setInv(''); [TK, IK, 'quit-push-dirty', 'quit-push-synced'].forEach(ls.del); if ('caches' in window) caches.delete('inbox-v1').catch(() => { });
+  // 화면에 남아 있던 값: 쓰다 만 편지, 접고 펼친 상태, 고른 탭 같은 것
+  frV = rkV = laid = calM = chOpen = lvShown = null; rkAt = 0; rkErr = frErr = ltDraft = cheerCur = tkId = ''; frBusy = rkBusy = reviewDue = logAll = false; wkBack = 0; cvSel = -1; ltDay = 7; cvSpan = 'd';
+  for (const k in more) more[k] = false; for (const k in askNow) askNow[k] = false;
+  tab = 'home'; sub = 'body'; qsub = 'quest'; horizon = 'now'; setCalm(); closeOv('#wipeSheet');
+  $('#setupForm').reset(); $('#s_quit').value = ''; show(); toast('모두 지웠어요');
+  setTimeout(() => window.scrollTo(0, 0), 120); // 시트를 닫으면 브라우저가 예전 위치로 되돌리므로 그다음에 맨 위로 가요
 }
 
 /* ---------- 백업 ---------- */
@@ -1722,7 +1744,16 @@ async function alPost(b) {
 }
 // 서버에 지금 상태를 보내요. 모두 꺼져 있으면 서버 기록을 지워요.
 async function alNow(off) {
-  if (off || !alAny()) { if (alTok) { await alPost({ action: 'off', token: alTok }); alKeep(''); } return; }
+  if (off || !alAny()) {
+    if (!alTok) return;
+    try { await alPost({ action: 'off', token: alTok }); }
+    catch (e) {
+      if (e.status !== 401 && e.status !== 404) throw e;
+      // 토큰이 맞지 않으면 새로 받아서 지워요. 그대로 두면 서버에 기록이 남아 알림이 계속 가요
+      await alPost({ action: 'off', token: (await alPost({ action: 'on', code: await PLATFORM.alarmCode(), state: alarmState() })).token });
+    }
+    alKeep(''); return;
+  }
   if (alTok) {
     try { await alPost({ action: 'sync', token: alTok, state: alarmState() }); alAt = Date.now(); return; } catch (e) { if (e.status !== 401 && e.status !== 404) throw e; }
   }
@@ -1819,7 +1850,7 @@ const ACTS = {
   sosOk: () => { closeOv('#sos'); toast('잘 버텼어요'); addCraving({ trigger: sosTrig, outcome: 'resisted' }); },
   sosFail: () => { const t = sosTrig || 'other'; closeOv('#sos'); stay(t); },
   stayNo: () => { const t = slipAt; closeOv('#stay'); startSos(true); PLATFORM.tap(); if (t !== 'other') { sosTrig = t; renderSos(); } }, staySmoked: () => { const t = slipAt; closeOv('#stay'); slip(t); },
-  restart, wipe, askRestart: () => { closeOv('#settings'); slip(); }, slipNo: () => { const t = slipAt; closeOv('#slip'); if (t) toast('기록하지 않았어요'); }, best: openBest, news: openNews, newsOk, runs: () => { closeOv('#bestSheet'); openTotal(); },
+  restart, wipe, askWipe, askRestart: () => { closeOv('#settings'); closeOv('#wipeSheet'); slip(); }, slipNo: () => { const t = slipAt; closeOv('#slip'); if (t) toast('기록하지 않았어요'); }, best: openBest, news: openNews, newsOk, runs: () => { closeOv('#bestSheet'); openTotal(); },
   reasons: () => { dqAuto('reasons'); renderReasons(); openOv('#reasonSheet'); }, sugReason: b => addReason(b.dataset.v),
   delReason: b => { S.reasons.splice(+b.dataset.i, 1); save(true); renderReasons(); syncPushSoon(); },
   note: () => { $('#noteIn').value = S.note || ''; openOv('#noteSheet'); }, plans: openPlans, pledge: openPledge,
