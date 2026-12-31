@@ -14,15 +14,16 @@ public/                 화면(정적 파일)
   stages.js             회복 단계 17개와 알림 시점 (화면과 서버가 같이 씀)
   rewards.js            앞으로 모일 돈, 살 수 있는 조합, 앱 밖에서 받는 혜택
   quests.js             퀘스트 6장 30개와 오늘의 퀘스트
-  alarms.js             토스 푸시 알림 다섯 가지의 문구와 발송 코드
-  charts.js             그래프 계산과 그림 (지킨 돈, 흡연 욕구, 시간대·요일, 여정, 순위)
+  alarms.js             토스 푸시 알림 여덟 가지의 문구와 발송 코드
+  charts.js             그래프 계산과 그림 (아낀 돈, 담배 생각, 시간대·요일, 여정, 순위)
   tasks.js              할 일: 준비 할 일 여섯 가지, 반복, 시각 알림 규칙
-  totals.js             지난 도전까지 합친 총 금연 시간과 지킨 돈, 도전마다의 식물과 저금통, 최고 기록
+  totals.js             지난 도전까지 합친 총 금연 시간과 아낀 돈, 도전마다의 식물과 저금통, 최고 기록
   rank.js               순위: 내 위치 계산, 예시 20명, 목록 줄이기
   help.js               ? 단추를 누르면 나오는 설명
   news.js               업데이트한 뒤 처음 열었을 때 보여 줄 바뀐 내용
   widgets.js            새싹, 저금통, 지폐와 동전 그림
   tour.js               사용법에서 짚는 곳과 문구
+  snap.js               담배 부러뜨리기의 그림, 밀기와 누르기, 부러뜨린 뒤의 말
   lines.js              동기부여 문구(매운맛, 중간맛, 순한맛)
   icons.js names.js     선 아이콘, 대회와 친구 모임의 별명 낱말
   platform.js           웹과 토스 미니앱의 차이
@@ -52,6 +53,7 @@ scripts/test-friends.mjs 친구 모임 규칙 테스트
 scripts/test-totals.mjs 총 기록·새싹·저금통·사용법 테스트
 scripts/test-letters.mjs 편지·주간 리포트 테스트
 scripts/test-lines.mjs  동기부여 문구 테스트
+scripts/test-snap.mjs   담배 부러뜨리기 테스트
 scripts/dev.mjs         내 컴퓨터에서 화면 미리 보기 (node scripts/dev.mjs)
 toss/                   앱인토스용 빌드
 vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
@@ -79,7 +81,7 @@ vercel.json             출력 폴더, 15분 스케줄, 캐시 헤더
 **1) 프로젝트 폴더로 이동하고 설치**
 
 ```bash
-git clone https://github.com/shipstar2001/Nodam-Stopsmoking-.git nodam
+git clone https://github.com/shipstar2001/Nodam-Stopsmoking.git nodam
 cd nodam
 npm install
 npm test          # "ok: 17 stages ..." 가 나오면 정상
