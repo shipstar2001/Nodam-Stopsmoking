@@ -1,7 +1,7 @@
 import { STAGES, CATS, SOURCES, LIFE_NOTE, stageState, stageRate, MIN, HOUR, DAY, YEAR, won } from './stages.js';
 import { BUYS, BANDS, BUY_NOTE, FOODS, canBuy, lastFood, nextTarget } from './buys.js';
 import { cheerPool, flavorPool, CHEER_CATS } from './cheers.js';
-import { nextLine, praiseAt, toneOf, TONES } from './lines.js';
+import { nextLine, praiseAt, sayOf, toneOf, TONES } from './lines.js';
 import { STEPS, blankLadder, defaultPrice, ladderState, bankOf, potOf, stepName, nextReward } from './ladder.js';
 import { HORIZONS, basket, CIG_MIN, movedSum, BENEFITS, benefitState } from './rewards.js';
 import { icon, buyIcon } from './icons.js';
@@ -19,9 +19,10 @@ import { backdrop, can, drop, guestOf, guestSvg, paintSky, spark } from './garde
 import { LETTER_DAYS, STARTS, arrived, daysLeft, freeDays as freeLetters, letterOf, letterTimes, normLetters, openAt as letterOpenAt, readOnes, waiting } from './letters.js';
 import { report, unreadWeek, weeksSince, wonIn } from './weekly.js';
 import { TOUR } from './tour.js';
+import { SNAPPED, snapper } from './snap.js';
 import { PLATFORM } from './platform.js';
 
-const APP_VERSION = '2.8.1', NEWS = newsFor(PLATFORM.target);
+const APP_VERSION = '2.9.0', NEWS = newsFor(PLATFORM.target);
 const TOSS = PLATFORM.target === 'toss';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -48,8 +49,8 @@ const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 1
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const TRIG = [['meal', '식사 후'], ['coffee', '커피'], ['alcohol', '술자리'], ['stress', '스트레스'], ['morning', '아침'], ['bored', '심심함'], ['people', '흡연자 옆'], ['other', '기타']];
 const TN = Object.fromEntries(TRIG);
-const DEF_PLANS = { meal: '바로 일어나서 양치', coffee: '실내에서 마시기', alcohol: '흡연자 따라 나가지 않기', stress: '3분 숨쉬기', morning: '물 한 컵, 바로 씻기', bored: '10분 걷기', people: '"끊었어요" 말하고 자리 옮기기' };
-const SUG = ['숨차지 않게 뛰기', '한 달 십만 원 아끼기', '담배 냄새 없애기', '소중한 사람과 오래 건강하게'];
+const DEF_PLANS = { meal: '바로 일어나서 양치', coffee: '실내에서 마시기', alcohol: '피우러 따라 나가지 않기', stress: '3분 숨쉬기', morning: '물 한 컵, 바로 씻기', bored: '10분 걷기', people: '"끊었어요" 말하고 자리 옮기기' };
+const SUG = ['계단 올라도 숨 안 차기', '한 달 십만 원 아끼기', '옷에서 담배 냄새 안 나기', '가족 걱정 안 시키기'];
 const LK = 'quit-plan-v1', TK = 'quit-plan-tab', IK = 'quit-install-hidden', VK = 'quit-invite';
 
 const TABS = [['home', '오늘', 'leaf'], ['reward', '보상', 'gift'], ['quest', '퀘스트', 'flag'], ['log', '기록', 'list'], ['me', '나', 'heart']];
@@ -80,7 +81,7 @@ const norm = d => {
   o.news = typeof o.news === 'string' ? o.news : ''; o.newsDay = typeof o.newsDay === 'string' && o.newsDay.startsWith(NEWS.v + ' ') ? o.newsDay : '';
   // 2.7.1 전에 이미 넘은 최고 기록은 뒤늦게 알리지 않아요
   if (d && d.bestAck === undefined) o.bestAck = Date.now() - o.quitAt > (o.best || 0) ? o.quitAt : 0;
-  o.pig = Math.max(0, +(+o.pig || 0).toFixed(4)) || 0; o.picked = !!o.picked; if (typeof o.motion !== 'boolean') delete o.motion; o.sent = o.sent && typeof o.sent === 'object' ? o.sent : {};
+  o.pig = Math.max(0, +(+o.pig || 0).toFixed(4)) || 0; o.picked = !!o.picked; if (typeof o.motion !== 'boolean') delete o.motion; if (typeof o.snap !== 'boolean') delete o.snap; o.sent = o.sent && typeof o.sent === 'object' ? o.sent : {};
   o.quest = normQuest(o.quest); o.letters = normLetters(o.letters);
   o.alarm = Object.assign(blank().alarm, o.alarm || {});
   o.alarm.on = Object.assign(blank().alarm.on, o.alarm.on || {});
@@ -178,7 +179,7 @@ function renderHome() {
   const now = new Date();
   $('#today').textContent = fmtDay(now.getTime()) + ' ' + WD[now.getDay()] + '요일';
   renderClock(); renderSky();
-  put('#stats', [[won(gWon()), '지킨 돈'], [num(gCigs()) + '개비', '안 피움'], [num(okCount(gLogs())) + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join(''));
+  put('#stats', [[won(gWon()), '아낀 돈'], [num(gCigs()) + '개비', '안 피움'], [num(okCount(gLogs())) + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join(''));
   put('#week', weekHtml());
   renderSprout(); renderPig(); renderDay();
   const rd = ladSt().find(x => x.ready), cl = $('#claimCard'); cl.hidden = !rd;
@@ -311,7 +312,7 @@ function tapPig(b, e) {
 }
 function openPig() {
   const c = coins(), g = pigOf(c.inside);
-  $('#pgArt').innerHTML = pigArt(g.i, g.p); $('#pgT').textContent = won(c.inside); $('#pgSub').textContent = '안 쓴 담뱃값이에요. 실제 돈은 들어 있지 않아요.';
+  $('#pgArt').innerHTML = pigArt(g.i, g.p); $('#pgT').textContent = won(c.inside); $('#pgSub').textContent = '담배 안 사고 모은 돈이에요. 진짜 돈은 아니에요.';
   $('#pgCash').innerHTML = cashOf(c.inside).map(([i, n]) => '<li aria-label="' + CASH[i][2] + (CASH[i][1] ? ' 지폐 ' : ' 동전 ') + n + (CASH[i][1] ? '장' : '개') + '">' + cashSvg(i) + '<b>×' + num(n) + '</b></li>').join('');
   $('#pgNext').innerHTML = nextBar(g.next, won(g.left) + ' 남음', g.p);
   $('#pgAll').innerHTML = growRow(PIGS, g.i, (x, k) => pigArt(k, k <= g.i ? .6 : 0), x => x[0] ? (x[0] / 1e4) + '만 원' : '시작');
@@ -336,7 +337,7 @@ function runRows(kind) {
 function renderNews() {
   const c = $('#newsCard'), on = showNews(S.news, S.newsDay, todayKey(), NEWS.v); c.hidden = !on; if (!on) return false;
   $('#vowCard').hidden = true;
-  put('#newsCard', '<div class="nw-t"><b>새로워졌어요</b><span>' + NEWS.v + '</span></div><ul>' + NEWS.items.slice(0, 3).map(x => '<li>' + icon(x[0]) + '<span>' + esc(x[1]) + '</span></li>').join('') + '</ul><div class="nw-b"><button class="btn small tinted" data-act="news">자세히</button><button class="btn small pri" data-act="newsOk">확인</button></div>');
+  put('#newsCard', '<div class="nw-t"><b>이번에 바뀐 것</b><span>' + NEWS.v + '</span></div><ul>' + NEWS.items.slice(0, 3).map(x => '<li>' + icon(x[0]) + '<span>' + esc(x[1]) + '</span></li>').join('') + '</ul><div class="nw-b"><button class="btn small tinted" data-act="news">자세히</button><button class="btn small pri" data-act="newsOk">확인</button></div>');
   return true;
 }
 function newsOk() { S.news = NEWS.v; save(true); renderCheer(); renderBest(); }
@@ -348,12 +349,12 @@ function openNews() {
 let bestPop = 0;
 function renderBest() {
   const c = $('#bestCard'), on = !renderNews() && beatBest(S.attempts, S.best, el()) && S.bestAck !== S.quitAt; c.hidden = !on; if (!on) return; $('#vowCard').hidden = true;
-  put('#bestCard', gl(icon('trophy')) + '<span class="rt"><b>최고 기록을 넘었어요</b><small>지난 최고 ' + lenText(S.best) + ', 지금 ' + lenText(el()) + '</small></span>' + CHEV);
+  put('#bestCard', gl(icon('trophy')) + '<span class="rt"><b>최고 기록 깼어요</b><small>전에는 ' + lenText(S.best) + ', 지금은 ' + lenText(el()) + '</small></span>' + CHEV);
   if (bestPop !== S.quitAt && tab === 'home' && !document.hidden) { bestPop = S.quitAt; track('best_record'); setTimeout(() => { if (!c.hidden && tab === 'home') confetti(c); }, 500); }
 }
 function openBest() {
   S.bestAck = S.quitAt; save(true); const L = runs(), last = L.filter(x => !x.now).sort((a, b) => b.ms - a.ms)[0];
-  $('#beT').textContent = '금연 ' + lenText(el()); $('#beSub').textContent = '지난 최고 기록 ' + lenText(S.best) + '을 넘었어요';
+  $('#beT').textContent = '금연 ' + lenText(el()); $('#beSub').textContent = '전에 세운 ' + lenText(S.best) + ' 기록을 깼어요';
   $('#beRuns').innerHTML = [[plantName(checkDays()), '식물', last && Number.isFinite(last.grown) ? '전 ' + plantName(last.grown) : ''], [won(coins().inside), '저금통', last && Number.isFinite(last.pig) ? '전 ' + won(last.pig) : '']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>').join('');
   openOv('#bestSheet'); PLATFORM.tap(); setTimeout(() => confetti($('#beIc')), 280); renderCheer(); renderBest();
 }
@@ -390,7 +391,7 @@ async function growPlant(from) {
     await wait(980);
     $('#plant').__h = ''; $('#plant').innerHTML = sproutSvg(g.n);
     const s = $('#plant .sprout'); s.classList.add('grow'); const [px, py] = spot(s, .5, .42), over = Math.max(70, spot($('#plant .sway'), .5, 0)[1] - 16);
-    burst(px, py, 16, 92); rise(up ? g.name + (hasEnd(g.name) ? '이' : '가') + ' 됐어요' : '하루 자랐어요', px, over); PLATFORM.tap();
+    burst(px, py, 16, 92); rise(up ? g.name + (hasEnd(g.name) ? '이' : '가') + ' 됐어요' : '하루만큼 컸어요', px, over); PLATFORM.tap();
     await wait(up ? 1100 : 1000);
   } catch (e) { console.warn('grow', e); }
   end(); if (up) stageUp('sprout'); setTimeout(sendReview, 700);
@@ -452,7 +453,7 @@ function stageUp(kind) {
   if (!S || !S.quitAt || opened().length || tourAt >= 0) return;
   const pig = kind === 'pig', g = pig ? pigOf(coins().inside) : sproutOf(checkDays());
   $('#upArt').innerHTML = pig ? pigArt(g.i, .6) : sproutSvg(g.n);
-  $('#upT').textContent = pig ? g.name + (g.i === 7 ? '가 됐어요' : hasEnd(g.name) ? '을 얻었어요' : '를 얻었어요') : g.name + (hasEnd(g.name) ? '이' : '가') + ' 됐어요';
+  $('#upT').textContent = pig ? g.name + (g.i === 7 ? '가 됐어요' : hasEnd(g.name) ? '이 생겼어요' : '가 생겼어요') : g.name + (hasEnd(g.name) ? '이' : '가') + ' 됐어요';
   $('#upSub').textContent = pig ? won(coins().inside) + '을 넣었어요' : '체크한 날 ' + num(g.n) + '일';
   openOv('#upSheet'); PLATFORM.tap(); setTimeout(() => confetti($('#upArt')), 280);
 }
@@ -474,8 +475,8 @@ let ltDay = 7, ltDraft = '', mailId = '', ltDel = '';
 function renderLetterCard() {
   const c = $('#letterCard'), a = arrived(S.letters, Date.now())[0], first = !S.letters.length && !S.letterHide; c.hidden = !(a || first) || el() < 0; if (c.hidden) return;
   c.classList.toggle('new', !!a);
-  put('#letterCard', a ? '<button class="mail-in" data-act="letterRead" data-id="' + a.id + '">' + ENV + '<span class="rt"><b>' + a.days + '일 전에 쓴 편지가 열렸어요</b><small>' + fmtDay(a.at) + '의 내가 보냈어요</small></span>' + CHEV + '</button>'
-    : '<div class="mail-in">' + ENV + '<span class="rt"><b>7일 뒤의 나에게</b><small>지금 마음을 편지로 남겨요</small></span><button class="btn small tinted" data-act="letterNew">쓰기</button><button class="x" data-act="letterHide" aria-label="닫기">×</button></div>');
+  put('#letterCard', a ? '<button class="mail-in" data-act="letterRead" data-id="' + a.id + '">' + ENV + '<span class="rt"><b>' + a.days + '일 전에 쓴 편지가 열렸어요</b><small>' + fmtDay(a.at) + '에 썼어요</small></span>' + CHEV + '</button>'
+    : '<div class="mail-in">' + ENV + '<span class="rt"><b>일주일 뒤에 볼 편지</b><small>지금 심정을 적어 둬요</small></span><button class="btn small tinted" data-act="letterNew">쓰기</button><button class="x" data-act="letterHide" aria-label="닫기">×</button></div>');
 }
 function openLetter() {
   const free = freeLetters(S.letters, Date.now()); if (!free.length) { openBox(); return; }
@@ -502,12 +503,12 @@ function sendOff() {
 function readLetter(id) {
   const l = S.letters.find(x => x.id === id); if (!l || l.open > Date.now()) return; const fresh = !l.read; mailId = id;
   if (fresh) { l.read = Date.now(); save(true); track('letter_open', { days: l.days }); syncAlarm(); }
-  $('#mlT').textContent = l.days + '일 전의 나'; if (!fresh) $('#mlT').textContent = fmtDay(l.at) + '의 나';
+  $('#mlT').textContent = l.days + '일 전에 쓴 편지'; if (!fresh) $('#mlT').textContent = fmtDay(l.at) + '에 쓴 편지';
   $('#mlArt').innerHTML = ENV; $('#mlArt').classList.toggle('go', fresh); $('#mlArt').hidden = !fresh;
   $('#mlDate').textContent = fmtDate(l.at); $('#mlText').textContent = l.text;
   // 편지를 쓴 뒤로 달라진 것
   const to = Math.min(Date.now(), l.open), ck = S.checkins.filter(k => { const t = new Date(k + 'T12:00').getTime(); return t >= l.at - DAY / 2 && t <= to; }).length, ok = C.filter(x => x.outcome === 'resisted' && x.at >= l.at && x.at <= to).length;
-  $('#mlSince').innerHTML = [['+' + won(wonIn(wonRuns(), l.at, to)), '그동안 지킨 돈'], [ck + '일', '체크'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
+  $('#mlSince').innerHTML = [['+' + won(wonIn(wonRuns(), l.at, to)), '그동안 아낀 돈'], [ck + '일', '체크'], [ok + '번', '참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
   $('#mlReply').hidden = !freeLetters(S.letters, Date.now()).length;
   closeOv('#boxSheet'); openOv('#mailSheet'); if (fresh) renderHome();
 }
@@ -516,7 +517,7 @@ function renderBox() {
   const wd = l => { const d = new Date(l.open); return fmtDay(l.open) + ' ' + WD[d.getDay()] + '요일'; }, del = l => '<button class="x' + (ltDel === l.id ? ' arm' : '') + '" data-act="letterDel" data-id="' + l.id + '" aria-label="편지 지우기">' + (ltDel === l.id ? '지우기' : '×') + '</button>';
   $('#bxBody').innerHTML = (A.length + W.length ? '<div class="group in">' + A.map(l => '<button class="row tap" data-act="letterRead" data-id="' + l.id + '">' + gl(icon('mail')) + '<span class="rt"><b>' + l.days + '일 전에 쓴 편지</b><small>열렸어요</small></span><span class="go">읽기</span></button>').join('') +
     W.map(l => { const p = 1 - (l.open - now) / (l.open - l.at); return '<div class="row">' + gl(icon('lock'), 'off') + '<span class="rt"><b>' + wd(l) + '</b><small>' + dayWord(l) + ' 열려요</small>' + barHtml(p) + '</span>' + del(l) + '</div>'; }).join('') + '</div>' : '<p class="cap center" style="padding:26px 0 6px">기다리는 편지가 없어요.</p>') +
-    (R.length ? '<h3 class="ch-h">읽은 편지</h3><div class="group in">' + R.map(l => '<div class="row"><button class="rt" data-act="letterRead" data-id="' + l.id + '"><b>' + fmtDay(l.at) + '의 나</b><small class="one">' + esc(l.text) + '</small></button>' + del(l) + '</div>').join('') + '</div>' : '');
+    (R.length ? '<h3 class="ch-h">읽은 편지</h3><div class="group in">' + R.map(l => '<div class="row"><button class="rt" data-act="letterRead" data-id="' + l.id + '"><b>' + fmtDay(l.at) + '에 쓴 편지</b><small class="one">' + esc(l.text) + '</small></button>' + del(l) + '</div>').join('') + '</div>' : '');
   $('#bxNew').hidden = !freeLetters(S.letters, now).length;
 }
 function openBox() { ltDel = ''; renderBox(); openOv('#boxSheet'); }
@@ -530,7 +531,7 @@ let wkBack = 0;
 const wonRuns = () => [...past().runs.map(r => ({ start: r.start, end: r.end, perDay: r.won / Math.max(1e-9, (r.end - r.start) / DAY), perCig: 1 })), { start: S.quitAt, end: Date.now(), perDay: S.perDay, perCig: perCig() }];
 const weekReport = back => report({ list: C, state: dayStates(), runs: wonRuns(), first: firstStart(), now: Date.now() }, back);
 const newWeek = () => unreadWeek(firstStart(), S.weekSeen, Date.now());
-const cravText = r => r.diff === null ? '흡연 욕구 ' + r.n + '번' : r.diff < 0 ? '흡연 욕구가 ' + -r.diff + '번 줄었어요' : r.diff > 0 ? '흡연 욕구가 ' + r.diff + '번 늘었어요' : '흡연 욕구가 지난주와 같아요';
+const cravText = r => r.diff === null ? '담배 생각 ' + r.n + '번' : r.diff < 0 ? '담배 생각이 ' + -r.diff + '번 줄었어요' : r.diff > 0 ? '담배 생각이 ' + r.diff + '번 늘었어요' : '담배 생각이 지난주와 같아요';
 function renderWeekCard() {
   const c = $('#weekCard'); c.hidden = !newWeek(); if (c.hidden) return;
   const r = weekReport(1), top = Math.max(1, ...r.days.map(d => d.n));
@@ -545,10 +546,10 @@ function renderWeek() {
   const al = PLATFORM.alarms && alList().some(a => a.id === 'risk') && !S.alarm.on.risk && r.peak.length;
   put('#weekBox', '<section class="card"><div class="wk-h"><button class="prev" data-act="wkMove" data-d="1" aria-label="이전 주"' + (wkBack >= max - 1 ? ' disabled' : '') + '>' + CHEV + '</button><p><b>' + (r.back ? r.back === 1 ? '지난주' : r.back + '주 전' : '이번 주') + '</b><small>' + fmtDay(r.from) + ' ~ ' + fmtDay(r.to) + '</small></p><button data-act="wkMove" data-d="-1" aria-label="다음 주"' + (wkBack ? '' : ' disabled') + '>' + CHEV + '</button></div>' +
     '<div class="week">' + r.days.map((d, i) => '<span class="wd ' + (d.s || 'no') + (!r.back && i === r.len - 1 ? ' td' : '') + '" role="img" aria-label="' + dl[i] + '요일 ' + (DAYST[d.s] || '아직') + '"><em>' + dl[i] + '</em><i>' + (DMARK[d.s] || '') + '</i></span>').join('') + '</div>' +
-    '<div class="stats">' + cell(won(r.won), '지킨 돈', delta(r.won, pv ? pv.won : 0, won)) + cell(day(r.free), '담배 없는 날', delta(r.free, pv ? pv.free : 0, day)) + cell(day(r.checked), '체크', delta(r.checked, pv ? pv.checked : 0, day)) + '</div></section>' +
-    '<section class="card"><h3>흡연 욕구</h3><p class="headline">' + num(r.n) + '번<small>' + esc(!pv ? '' : r.diff ? was + '보다 ' + Math.abs(r.diff) + '번 ' + (r.diff < 0 ? '줄었어요' : '늘었어요') : was + '와 같아요') + '</small></p>' +
+    '<div class="stats">' + cell(won(r.won), '아낀 돈', delta(r.won, pv ? pv.won : 0, won)) + cell(day(r.free), '담배 없는 날', delta(r.free, pv ? pv.free : 0, day)) + cell(day(r.checked), '체크', delta(r.checked, pv ? pv.checked : 0, day)) + '</div></section>' +
+    '<section class="card"><h3>담배 생각</h3><p class="headline">' + num(r.n) + '번<small>' + esc(!pv ? '' : r.diff ? was + '보다 ' + Math.abs(r.diff) + '번 ' + (r.diff < 0 ? '줄었어요' : '늘었어요') : was + '와 같아요') + '</small></p>' +
       (r.n || pv && pv.n ? pairs(r.days.map((d, i) => ({ label: dl[i], a: pv ? pv.days[i].n : null, b: d.n, tip: dl[i] + '요일 ' + (pv ? was + ' ' + pv.days[i].n + '번, ' : '') + (r.back ? '이 주 ' : '이번 주 ') + d.n + '번' }))) + (pv ? '<div class="legend"><span><i style="background:var(--prev)"></i>' + was + '</span><span><i style="background:var(--g)"></i>' + (r.back ? '이 주' : '이번 주') + '</span></div>' : '') : '') + '</section>' +
-    (r.peak.length ? '<section class="card"><h3>가장 힘들었던 시간</h3><p class="headline sm">' + r.peak.map(i => HT[i]).join('<br>') + '</p>' + columns(r.hour.map((v, i) => ({ ok: v, label: i * 4 + '시', tip: HB[i] + ' ' + v + '번' })), { hot: r.peak }) +
+    (r.peak.length ? '<section class="card"><h3>담배가 가장 당긴 시간</h3><p class="headline sm">' + r.peak.map(i => HT[i]).join('<br>') + '</p>' + columns(r.hour.map((v, i) => ({ ok: v, label: i * 4 + '시', tip: HB[i] + ' ' + v + '번' })), { hot: r.peak }) +
       (r.trig ? '<div class="wk-t"><b>' + esc(TN[r.trig.k]) + ' ' + r.trig.n + '번</b>' + (S.plans[r.trig.k] ? '<span>' + esc(S.plans[r.trig.k]) + '</span>' : '') + '</div>' : '') + (al ? '<button class="btn wide tinted" data-act="alAsk">이 시간 전에 알림 받기</button>' : '') + '</section>' : ''));
 }
 
@@ -591,10 +592,10 @@ function renderCheer() {
 async function readInbox() {
   try { const c = await caches.open('inbox-v1'); const r = await c.match('/__inbox'); return r ? await r.json() : []; } catch (e) { return []; }
 }
-const SAMPLE = { hot: '또 핑계야? 어제 것보다 성의도 없네.', mid: '핑계 하나는 참 성실하게 만드네요.', mild: '천천히 가도 돼요. 멈추지만 않으면 돼요.' };
+const SAMPLE = { hot: '한 대만 같은 소리 하고 있네.', mid: '한 대만요? 한 대만 피운 적 없잖아요.', mild: '많이 힘들죠? 조금만 있으면 지나가요.' };
 async function renderCheerSheet() {
   const now = toneOf(S.notify.tone), list = cheerPool(cheerCtx()).filter(c => !c.tone);
-  $('#chSeg').hidden = TOSS; $('#chSeg').innerHTML = segHtml([['all', '문구의 맛'], ['inbox', '받은 알림']], cheerTab, 'chTab');
+  $('#chSeg').hidden = TOSS; $('#chSeg').innerHTML = segHtml([['all', '문구 맵기'], ['inbox', '받은 알림']], cheerTab, 'chTab');
   $('#chTone').hidden = cheerTab !== 'all';
   $('#chTone').innerHTML = Object.keys(TONES).map(k => '<button class="tone ' + k + '" role="radio" data-act="tone" data-v="' + k + '" aria-checked="' + (now === k) + '">' + heat(k) + '<span class="rt"><b>' + TONES[k] + '</b><small>' + SAMPLE[k] + '</small></span><i class="ck">' + CHECK + '</i></button>').join('');
   if (cheerTab === 'all') {
@@ -653,7 +654,7 @@ const unmoved = () => Math.max(0, Math.round(gWon()) - movedNow());
 function renderReward() {
   const e = Math.max(0, el()), ds = daily(), hz = HORIZONS.find(x => x.id === horizon), at = e + hz.days * DAY;
   const money = cigsIn(Math.max(0, gTime()) + hz.days * DAY, S.perDay) * perCig();
-  $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : again() ? '마지막으로 피운 뒤 지킨 돈' : '지금까지 지킨 돈';
+  $('#mLbl').textContent = hz.days ? '지금처럼 안 피우면' : again() ? '마지막으로 피운 뒤 아낀 돈' : '지금까지 아낀 돈';
   $('#mBig').innerHTML = num(money) + '<em>원</em>';
   renderNextCig();
   renderMoneyChart(e, at, money);
@@ -675,7 +676,7 @@ function renderReward() {
   if (document.activeElement !== $('#ladRatio')) $('#ladRatio').value = String(L.ratio);
   // 앱 밖에서 받는 혜택: 한 줄로 접어 둬요
   const B = BENEFITS.filter(b => !(TOSS && b.noToss));
-  $('#benefits').innerHTML = '<button class="row tap fold" data-act="more" data-k="ben" aria-expanded="' + more.ben + '">' + gl(icon('gift')) + '<span class="rt"><b>앱 밖에서 받는 혜택</b></span><span class="val">' + B.length + '개</span>' + CHEV + '</button>' + (!more.ben ? '' : B.map(b => {
+  $('#benefits').innerHTML = '<button class="row tap fold" data-act="more" data-k="ben" aria-expanded="' + more.ben + '">' + gl(icon('gift')) + '<span class="rt"><b>금연하면 받는 혜택</b></span><span class="val">' + B.length + '개</span>' + CHEV + '</button>' + (!more.ben ? '' : B.map(b => {
     const s = benefitState(b, e);
     return '<button class="row tap" data-act="benefit" data-id="' + b.id + '">' + gl(icon(b.icon), s.ready ? '' : 'off') + '<span class="rt"><b>' + esc(b.title) + '</b><small>' + esc(b.sub) + '</small></span>' + (s.ready ? '' : '<span class="val">D-' + s.left + '</span>') + CHEV + '</button>';
   }).join(''));
@@ -701,7 +702,7 @@ function renderReceipt() {
   put('#rcPaper', '<b class="rc-t">영 수 증</b><span class="rc-c">노담 · 안 산 담배</span>' + kv('발행', fmtDot(rcAt) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())) + kv('기간', fmtDot(garden().at) + ' ~ ' + fmtDot(rcAt).slice(5)) +
     '<span class="rc-l"></span><span class="rc-g hd"><span>품목</span><span>단가</span><span>수량</span><span>금액</span></span><span class="rc-l"></span>' +
     '<span class="rc-g"><span>담배 1개비</span><span>' + num(Math.round(perCig())) + '</span><span>' + num(n) + '</span><span>' + num(gWon()) + '</span></span><span class="rc-l"></span>' +
-    kv('갑으로 세면', (n / (S.perPack || 20)).toFixed(1) + '갑') + kv('되찾은 시간', mins(n * CIG_MIN)) + '<span class="rc-l"></span>' + kv('합계', won(gWon()), 'tot') + kv('결제한 돈', '0원') + '<span class="rc-l"></span>' + barcode(no) + '<span class="rc-c sm">' + no.replace(/(\d{4})(?=\d)/g, '$1 ') + '</span><span class="rc-c">사지 않아 주셔서 고맙습니다</span>');
+    kv('갑으로 치면', (n / (S.perPack || 20)).toFixed(1) + '갑') + kv('아낀 시간', mins(n * CIG_MIN)) + '<span class="rc-l"></span>' + kv('합계', won(gWon()), 'tot') + kv('낸 돈', '0원') + '<span class="rc-l"></span>' + barcode(no) + '<span class="rc-c sm">' + no.replace(/(\d{4})(?=\d)/g, '$1 ') + '</span><span class="rc-c">안 사 주셔서 고맙습니다</span>');
 }
 function printReceipt() {
   rcDone = true; rcAt = Date.now(); renderReceipt(); const p = $('#rcPaper'); p.classList.remove('wait'); if (quiet.matches || !p.animate) return;
@@ -753,7 +754,7 @@ function openStep(id) {
 function stepHint() {
   const x = ladSt().find(s => s.id === stepId), price = Math.max(0, +$('#spPrice').value || 0), per = daily() * (lad().ratio || .5);
   const d = Math.ceil(Math.max(x.dayLeft, per > 0 ? Math.max(0, price - pot()) / per : 0));
-  $('#spHint').textContent = !price ? '' : d <= 0 ? '지금 받을 수 있는 금액이에요.' : fmtDay(Date.now() + d * DAY) + '쯤 받을 수 있어요.';
+  $('#spHint').textContent = !price ? '' : d <= 0 ? '지금 바로 받을 수 있어요.' : fmtDay(Date.now() + d * DAY) + '쯤 받을 수 있어요.';
 }
 function saveStep() {
   lad().items[stepId] = { name: $('#spName').value.trim().slice(0, 30), price: Math.max(0, Math.round(+$('#spPrice').value || 0)) };
@@ -764,7 +765,7 @@ function claimStep(id) {
   const st = ladSt().find(x => x.id === id); if (!st || !st.ready) return;
   lad().claimed[id] = Date.now();
   S.rewardsDone.push({ name: st.name || st.label + ' 보상', price: st.price, at: Date.now() });
-  save(true); renderAll(); toast(stepName(st) + ', 축하해요!'); setTimeout(checkBadges, 3000); syncPush(); track('reward_claim'); askReview();
+  save(true); renderAll(); toast(stepName(st) + ' 받았어요. 축하해요!'); setTimeout(checkBadges, 3000); syncPush(); track('reward_claim'); askReview();
 }
 function openMove() { $('#mvAmt').value = unmoved() || ''; renderMoves(); openOv('#moveSheet'); }
 function renderMoves() { $('#mvList').innerHTML = S.moves.map((m, i) => [m, i]).reverse().slice(0, 30).map(([m, i]) => '<li><span class="rt"><b>' + esc(won(m.amount)) + '</b><small>' + esc(fmtDay(m.at)) + '</small></span><button class="x" data-act="delMove" data-i="' + i + '" aria-label="삭제">×</button></li>').join(''); }
@@ -864,7 +865,7 @@ const lvUp = lv => '레벨 ' + lv + ([0, 3, 6].includes(lv % 10) ? '으로' : '�
 function afterStars(msg) {
   const lv = levelOf(stars()).lv, up = lv > S.quest.lv; if (up) { S.quest.lv = lv; save(true); }
   const all = !msg && checkedToday() && dayDone().length === 2;
-  const t = [msg, all ? '오늘의 퀘스트를 모두 깼어요' : '', up ? lvUp(lv) : ''].filter(Boolean).join(' · '); if (t) toast(t);
+  const t = [msg, all ? '오늘 퀘스트를 다 깼어요' : '', up ? lvUp(lv) : ''].filter(Boolean).join(' · '); if (t) toast(t);
 }
 function tabDot() { const b = $('#tabs [data-t=quest]'); if (b) b.classList.toggle('dot1', readyList().length > 0); }
 
@@ -920,7 +921,7 @@ function renderQuest() {
     }).join('') + '</div></section>' + (c === cur ? '' : '<button class="link" data-act="chap" data-id="' + cur.id + '">지금 위치로</button>');
 }
 const findQ = id => { questNow(); for (const [i, c] of qMap.entries()) { const q = c.list.find(x => x.id === id); if (q) return { q, c, i }; } return {}; };
-const GO = { reasons: '이유 적기', note: '한마디 적기', sos: '3분 호흡 열기', reward: '보상 보기', home: '오늘 화면 보기' };
+const GO = { reasons: '이유 적기', note: '한마디 적기', sos: '3분 호흡 열기', reward: '보상 보기', home: '오늘 탭으로 가기' };
 function openQuest(id) {
   const { q, c, i } = findQ(id); if (!q) return;
   $('#qsCh').textContent = (i + 1) + '장 · ' + c.name; $('#qsT').textContent = q.title; $('#qsWhy').textContent = q.why;
@@ -1062,14 +1063,14 @@ const frFace = x => (S.fr.names[x.id] || x.name.split(' ').pop()).slice(0, 1);
 const frInviteCard = () => {
   const p = frPeek; if (!frInv || !p) return '';
   const busy = S.fr.on, full = p.full;
-  return '<section class="card fr-inv"><p class="lbl">받은 초대</p><h2 class="big-t">' + esc(p.host) + '님의 모임</h2><p class="cap">' + (full ? '다섯 명이 다 찼어요.' : busy ? '지금 모임에서 나가면 들어갈 수 있어요.' : p.count + '명이 함께하고 있어요.') + '</p>' + (full || busy ? '' : '<button class="btn pri wide" data-act="frIn">들어가기</button>') + '<button class="link" data-act="frNo">초대 지우기</button></section>';
+  return '<section class="card fr-inv"><p class="lbl">받은 초대</p><h2 class="big-t">' + esc(p.host) + '님의 모임</h2><p class="cap">' + (full ? '다섯 명이 다 찼어요.' : busy ? '지금 모임에서 나가면 들어갈 수 있어요.' : p.count + '명이 같이 끊고 있어요.') + '</p>' + (full || busy ? '' : '<button class="btn pri wide" data-act="frIn">들어가기</button>') + '<button class="link" data-act="frNo">초대 지우기</button></section>';
 };
 function renderFriends() {
   const box = $('#friends'), v = frV; if (!box || !PLATFORM.league || !S || (document.activeElement && document.activeElement.id === 'frCode')) return;
   const err = frErr ? '<section class="card"><p class="cap">' + esc(frErr) + '</p><button class="btn small tinted" data-act="frRetry" style="margin-top:12px">다시 시도</button></section>' : '';
   if (S.fr.on && !v) { box.innerHTML = err || '<p class="loading">불러오는 중…</p>'; return; }
   if (!S.fr.on) {
-    box.innerHTML = err + (frInviteCard() || '<section class="card lg-hero"><div class="hd-q"><h2>친구와 함께 끊기</h2>' + qh('friend', '친구 모임') + '</div><p class="s">다섯 명까지 서로의 체크를 보고 응원해요</p><button class="btn wide" data-act="frNew">모임 만들기</button></section>') +
+    box.innerHTML = err + (frInviteCard() || '<section class="card lg-hero"><div class="hd-q"><h2>친구랑 같이 끊기</h2>' + qh('friend', '친구 모임') + '</div><p class="s">다섯 명까지 모여서 서로 응원해요</p><button class="btn wide" data-act="frNew">모임 만들기</button></section>') +
       '<section class="group"><form class="row fr-code" id="frForm"><input id="frCode" placeholder="초대 코드" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="초대 코드"><button class="btn small tinted" type="submit">들어가기</button></form></section>';
     return;
   }
@@ -1138,7 +1139,7 @@ function stageStatusText(s, e) { const st = stageState(s, e); return st === 'don
 function renderBody() {
   const e = el(), done = STAGES.filter(s => stageState(s, e) === 'done').length, nx = nextStage(e);
   const cur = STAGES.filter(s => stageState(s, e) === 'now').pop() || STAGES.filter(s => s.at <= e).pop();
-  let h = '<p class="lbl">' + (e < 0 ? '시작 전' : '지금 몸은') + '</p><p class="nt">' + esc(cur ? cur.title : '금연을 시작하면 바로 회복이 시작돼요') + '</p>';
+  let h = '<p class="lbl">' + (e < 0 ? '시작 전' : '지금 몸은') + '</p><p class="nt">' + esc(cur ? cur.title : '담배를 끊으면 20분 뒤부터 달라져요') + '</p>';
   const cutAt = h.length;
   if (nx) h += '<div class="nx"><span>' + esc(nx.title) + '</span><span>' + esc(left(nx.at - e)) + ' 뒤 · ' + stageRate(nx, e) + '%</span></div>' + barHtml(stageRate(nx, e) / 100);
   const at = cur ? STAGES.indexOf(cur) : -1;
@@ -1204,7 +1205,7 @@ function cravChart() {
 function trigRows(list, plan) {
   const by = {}; list.forEach(x => { const r = by[x.trigger] = by[x.trigger] || { n: 0, ok: 0 }; r.n++; if (x.outcome === 'resisted') r.ok++; });
   const T = Object.entries(by).sort((a, b) => b[1].n - a[1].n).slice(0, 5), mx = T.length ? T[0][1].n : 1;
-  return T.map(([k, r]) => '<li><div class="tn"><b>' + esc(TN[k] || '기타') + '</b><span>' + r.n + '번' + (r.ok < r.n ? ' 중 ' + r.ok + '번 참음' : '') + '</span></div>' + hbar([[r.ok, 'ok'], [r.n - r.ok, 'bad']], mx) + (!plan ? '' : S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">행동 정하기</button>' : '') + '</li>').join('');
+  return T.map(([k, r]) => '<li><div class="tn"><b>' + esc(TN[k] || '기타') + '</b><span>' + r.n + '번' + (r.ok < r.n ? ' 중 ' + r.ok + '번 참음' : '') + '</span></div>' + hbar([[r.ok, 'ok'], [r.n - r.ok, 'bad']], mx) + (!plan ? '' : S.plans[k] ? '<em>' + esc(S.plans[k]) + '</em>' : k !== 'other' ? '<button data-act="plans">뭘 할지 정하기</button>' : '') + '</li>').join('');
 }
 const HB = ['0~4시', '4~8시', '8~12시', '12~16시', '16~20시', '20~24시'];
 let logAll = false;
@@ -1252,7 +1253,7 @@ function renderTries() {
 const BADGES = [
   { id: 'd1', days: 1, name: '첫 하루', t: '1' }, { id: 'd3', days: 3, name: '3일', t: '3' }, { id: 'd7', days: 7, name: '1주', t: '7' }, { id: 'd14', days: 14, name: '2주', t: '14' },
   { id: 'd30', days: 30, name: '1개월', t: '30' }, { id: 'd50', days: 50, name: '50일', t: '50' }, { id: 'd100', days: 100, name: '100일', t: '100' }, { id: 'd200', days: 200, name: '200일', t: '200' }, { id: 'd365', days: 365, name: '1년', t: '365' },
-  { id: 'r1', name: '첫 참기', ic: 'shield', ok: () => C.some(x => x.outcome === 'resisted') },
+  { id: 'r1', name: '처음 참은 날', ic: 'shield', ok: () => C.some(x => x.outcome === 'resisted') },
   { id: 'r10', name: '10번 참기', ic: 'shield', ok: () => C.filter(x => x.outcome === 'resisted').length >= 10 },
   { id: 'c7', name: '7일 연속 체크', ic: 'leaf', ok: () => maxCheckStreak() >= 7 },
   { id: 'rw1', name: '첫 보상', ic: 'gift', ok: () => (S.rewardsDone || []).length > 0 },
@@ -1279,7 +1280,7 @@ function checkBadges() {
   toast('새 배지 · ' + fresh.map(id => BADGES.find(b => b.id === id).name).join(', ')); renderBadges();
 }
 function renderLog() {
-  $('#logSeg').innerHTML = segHtml([['week', '주간'], ['body', '몸'], ['crav', '욕구'], ['cal', '달력']], sub, 'sub');
+  $('#logSeg').innerHTML = segHtml([['week', '주간'], ['body', '몸'], ['crav', '담배 생각'], ['cal', '달력']], sub, 'sub');
   $$('[data-sub]').forEach(v => v.hidden = v.dataset.sub !== sub);
   renderWeek(); renderBody(); renderCrav(); renderCal(); renderBadges();
 }
@@ -1291,14 +1292,15 @@ function renderMe() {
   const P = S.pledge, ps = pledgeState();
   $('#meTotal').innerHTML = rowBtn('total', 'stairs', '누적 기록 보기', '금연 ' + num(freeDays()) + '일 · ' + won(saved()));
   $('#meVows').innerHTML = rowBtn('reasons', 'heart', '끊는 이유', S.reasons[0] || '', S.reasons.length ? S.reasons.length + '개' : '적기') +
-    rowBtn('note', 'note', '흔들릴 때의 나에게', S.note, S.note ? '' : '적기') +
+    rowBtn('note', 'note', '힘들 때 볼 한마디', S.note, S.note ? '' : '적기') +
     rowBtn('letters', 'mail', '편지함', waiting(S.letters, Date.now())[0] ? dayWord(waiting(S.letters, Date.now())[0]) + ' 열려요' : '', S.letters.length ? S.letters.length + '통' : '쓰기') +
-    rowBtn('plans', 'list', '상황별 행동', '', TRIG.filter(t => S.plans[t[0]]).length + '개') +
+    rowBtn('plans', 'list', '이럴 땐 이렇게', '', TRIG.filter(t => S.plans[t[0]]).length + '개') +
     (ps === 'none' ? '' : rowBtn('pledge', 'won', '서약금', won(P.amount) + ' · ' + P.holder, ps === 'active' ? left(P.until - Date.now()) + ' 남음' : ps === 'done' ? '돌려받기' : '어겼어요'));
   renderTodos();
   $('#meSet').innerHTML = rowBtn('settings', 'gear', '금연 정보', '하루 ' + S.perDay + '개비 · 한 갑 ' + won(S.price)) + (TOSS ? (alList().length ? rowBtn('alarm', 'bell', '알림', '', alAny() ? '켜짐' : '꺼짐') : '') : rowBtn('notify', 'bell', '알림', '', S.notify.on ? '켜짐' : '꺼짐')) +
-    '<label class="row">' + gl(icon('walk')) + '<span class="rt"><b>정원 움직임</b>' + (calm() && quiet.matches && S.motion === undefined ? '<small>휴대폰의 동작 줄이기에 맞춰 꺼져 있어요</small>' : '') + '</span><input type="checkbox" class="sw" id="gdMove"' + (calm() ? '' : ' checked') + '></label>' +
-    rowBtn('cheerAll', 'heart', '문구의 맛', '', TONES[toneOf(S.notify.tone)]) +
+    '<label class="row">' + gl(icon('walk')) + '<span class="rt"><b>정원 움직임</b>' + (calm() && quiet.matches && S.motion === undefined ? '<small>휴대폰에서 동작 줄이기를 켜 둬서 꺼져 있어요</small>' : '') + '</span><input type="checkbox" class="sw" id="gdMove"' + (calm() ? '' : ' checked') + '></label>' +
+    '<label class="row">' + gl(icon('snap')) + '<span class="rt"><b>담배 부러뜨리기</b><small>피우고 싶을 때 먼저 나와요</small></span><input type="checkbox" class="sw" id="snOn"' + (S.snap === false ? '' : ' checked') + '></label>' +
+    rowBtn('cheerAll', 'heart', '문구 맵기', '', TONES[toneOf(S.notify.tone)]) +
     rowBtn('openImport', 'save', '기록 백업') + rowBtn('tour', 'flag', '사용법 다시 보기') + rowBtn('sources', 'book', '근거');
   $('#meWipe').innerHTML = '<button class="row tap" data-act="askWipe">' + gl(icon('reset'), 'red') + '<span class="rt"><b class="red">초기화</b></span></button>';
   $('#ver').textContent = '버전 ' + APP_VERSION + ' · 바뀐 내용';
@@ -1306,7 +1308,7 @@ function renderMe() {
 /* 누적 기록: 지난 도전까지 모두 합친 값은 여기에서만 보여 줘요 */
 function openTotal() {
   const now = Date.now(), w = saved(), from = Math.min(now, firstStart()), done = S.rewardsDone || [], moved = movedSum(S.moves);
-  $('#ttBig').innerHTML = num(w) + '<em>원</em>'; $('#ttSub').textContent = fmtDate(from) + '부터 지킨 돈';
+  $('#ttBig').innerHTML = num(w) + '<em>원</em>'; $('#ttSub').textContent = fmtDate(from) + '부터 아낀 돈';
   const ch = $('#ttChart'); ch.hidden = w <= 0; if (w > 0) { ch.innerHTML = moneyChart({ start: from, now, end: now, saved: w, money: w, pts: moneyPoints(past(), S.quitAt, now, w) }, [fmtMD(from), '오늘']); ch.setAttribute('aria-label', fmtDay(from) + '부터 오늘까지 ' + won(w)); }
   $('#ttStats').innerHTML = [[num(freeDays()) + '일', '금연'], [num(unsmoked()) + '개비', '안 피움'], [num(okCount(C)) + '번', C.length + '번 중 참음']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('');
   renderTries(); $('#ttTrig').hidden = !C.length; $('#ttTrigL').innerHTML = trigRows(C);
@@ -1322,7 +1324,7 @@ function openPlans() { $('#plans').innerHTML = TRIG.filter(t => t[0] !== 'other'
 function openPledge() { $('#plAmt').value = S.pledge.amount || ''; $('#plWho').value = S.pledge.holder || ''; $('#plUntil').value = S.pledge.until ? toDateInput(S.pledge.until) : ''; renderPledgeStatus(); openOv('#pledgeSheet'); }
 function renderPledgeStatus() {
   const st = pledgeState(), P = S.pledge;
-  $('#plStatus').innerHTML = st === 'none' ? '' : st === 'active' ? '<span class="pill ok">' + esc(left(P.until - Date.now())) + ' 남았어요</span>' : st === 'done' ? '<span class="pill ok">지켰어요. 돌려받으세요</span>' : '<span class="pill bad">서약을 어겼어요</span> <button class="btn small" data-act="newPledge">새 서약</button>';
+  $('#plStatus').innerHTML = st === 'none' ? '' : st === 'active' ? '<span class="pill ok">' + esc(left(P.until - Date.now())) + ' 남았어요</span>' : st === 'done' ? '<span class="pill ok">약속 지켰어요. 돌려받으세요</span>' : '<span class="pill bad">약속을 못 지켰어요</span> <button class="btn small" data-act="newPledge">새 서약</button>';
 }
 
 /* ---------- 할 일 ---------- */
@@ -1362,7 +1364,7 @@ function renderTask() {
   const t = taskOf(tkId), g = guideOf(tkId), kind = g ? g.kind : '', key = todayKey(), done = isDone(t, key), opt = (v, x, on) => '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + esc(x) + '</option>';
   const gone = GUIDES.filter(x => (taskOf(x.id) || {}).gone), chips = (act, L) => '<div class="chips">' + L.map(x => '<button class="chip" data-act="' + act + '" data-v="' + esc(x[0]) + '" data-r="' + esc(x[1] || '') + '">' + esc(x[2] || x[0]) + '</button>').join('') + '</div>';
   const field = (id, label, v, ph) => '<label class="row"><span>' + label + '</span><input id="' + id + '" value="' + esc(v) + '" maxlength="40" placeholder="' + ph + '" autocomplete="off"></label>';
-  let h = g ? '<h2 class="big-t">' + esc(g.title) + '</h2><p class="cap">' + esc(g.why) + '</p>' : '<input id="tkTitle" class="big-in" maxlength="40" placeholder="무엇을 할까요?" value="' + esc(t.title) + '" autocomplete="off" aria-label="할 일">';
+  let h = g ? '<h2 class="big-t">' + esc(g.title) + '</h2><p class="cap">' + esc(g.why) + '</p>' : '<input id="tkTitle" class="big-in" maxlength="40" placeholder="뭘 할까요?" value="' + esc(t.title) + '" autocomplete="off" aria-label="할 일">';
   if (!g && !t.title) h += chips('tkIdea', [...gone.map(x => ['guide:' + x.id, '', x.title]), ...IDEAS]);
   if (kind === 'pledge') h += '<button class="btn wide tinted" data-act="tkPledge">' + (pledgeState() === 'none' ? '금액과 맡길 사람 정하기' : won(S.pledge.amount) + ' · ' + esc(S.pledge.holder)) + '</button>';
   if (kind === 'people') h += '<div class="bubble">' + esc(tellText()) + '</div><button class="btn wide tinted" data-act="tkSend">메시지 보내기</button>';
@@ -1454,7 +1456,7 @@ function renderSetup() {
 let sosTrig = null, cdT = null, brT = null, leftS = 180, praised = false;
 function renderSos() {
   const r = S.reasons.slice(0, 2), nx = ladSt().find(x => !x.done && x.price > 0);
-  $('#sosWhy').innerHTML = (S.note ? '<p class="sos-note">' + esc(S.note) + '</p>' : '') + r.map(x => '<span>' + esc(x) + '</span>').join('') + (r.length ? '' : '<span>' + esc(won(gWon())) + ' 지켰어요</span>') + (nx && !nx.ready ? '<span>' + esc(nx.name || nx.label + ' 보상') + '까지 ' + nx.daysLeft + '일</span>' : '');
+  $('#sosWhy').innerHTML = (S.note ? '<p class="sos-note">' + esc(S.note) + '</p>' : '') + r.map(x => '<span>' + esc(x) + '</span>').join('') + (r.length ? '' : '<span>' + esc(won(gWon())) + ' 아꼈어요</span>') + (nx && !nx.ready ? '<span>' + esc(nx.name || nx.label + ' 보상') + '까지 ' + nx.daysLeft + '일</span>' : '');
   $('#sosTrig').innerHTML = TRIG.slice(0, 7).map(t => '<button class="chip" data-act="sosTrig" data-k="' + t[0] + '" aria-pressed="' + (sosTrig === t[0]) + '">' + esc(t[1]) + '</button>').join('');
   $('#sosPlan').textContent = sosTrig && S.plans[sosTrig] ? S.plans[sosTrig] : '';
 }
@@ -1464,7 +1466,7 @@ function breathe(inh) {
 }
 // 안 피우기로 하고 돌아왔으면 제목 자리에서 3분 동안 칭찬해요
 function renderPraise() {
-  const h = $('#sosT'), t = praised ? praiseAt(S.notify.tone, 180 - leftS, okCount(gLogs())).replace(/([.?]) /, '$1\n') : '3분만 버텨요';
+  const h = $('#sosT'), t = praised ? praiseAt(S.notify.tone, 180 - leftS, okCount(gLogs())).replace(/([.?]) /, '$1\n') : sayOf(S.notify.tone).sos;
   h.classList.toggle('praise', praised); if (h.textContent === t) return;
   h.textContent = t; if (praised) { h.style.animation = 'none'; void h.offsetWidth; h.style.animation = ''; }
 }
@@ -1473,15 +1475,34 @@ function startSos(praise) {
   stopSos(); sosTrig = null; leftS = 180; askNow.risk = false; renderAsks(); renderSos(); renderPraise(); $('#cd').textContent = '3:00'; openOv('#sos'); requestAnimationFrame(() => breathe(true));
   cdT = setInterval(() => {
     leftS--; if (praised) renderPraise();
-    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = '잘 버텼어요'; if (navigator.vibrate) navigator.vibrate(200); S.quest.breaths++; if (canAsk('risk')) asking('risk'); save(true); dqAuto('sos'); renderHome(); renderQuest(); return; }
+    if (leftS <= 0) { stopSos(); $('#cd').textContent = '0:00'; $('#cue').textContent = sayOf(S.notify.tone).end; if (navigator.vibrate) navigator.vibrate(200); S.quest.breaths++; if (canAsk('risk')) asking('risk'); save(true); dqAuto('sos'); renderHome(); renderQuest(); return; }
     $('#cd').textContent = Math.floor(leftS / 60) + ':' + pad(leftS % 60);
   }, 1000);
 }
 function stopSos() { clearInterval(cdT); clearTimeout(brT); cdT = null; $('.breath').classList.remove('in'); }
 
+/* ---------- 담배 부러뜨리기: 처음 시작할 때 한 번, 그리고 "지금 피우고 싶어요"와 3분 호흡 사이 ---------- */
+let snapGo = null, snapT = null, snapAt = '', snapSay = '';
+const snapUi = snapper($('#snStage'), { calm, tick: () => PLATFORM.tap(), hit: () => PLATFORM.hit(), done: () => { $('#snap').classList.add('broke'); $('#snT').textContent = snapSay; snapT = setTimeout(() => snapDone('snap'), snapAt === 'start' ? 1500 : 1050); } });
+// go: 부러뜨리거나 건너뛴 뒤에 할 일. 뒤로 가기로 닫으면 하지 않아요
+function openSnap(at, title, hint, say, go) {
+  snapAt = at; snapSay = say; snapGo = go; clearTimeout(snapT); $('#snT').textContent = title; $('#snD').textContent = hint; $('#snOff').hidden = at !== 'sos';
+  $('#snap').classList.remove('broke', 'bye'); openOv('#snap'); snapUi.start(); $('#snStage').focus({ preventScroll: true });
+}
+function snapDone(how) { const go = snapGo; if (!go) return; snapGo = null; clearTimeout(snapT); track('snap', { at: snapAt, how }); go(); }
+// 다음 화면을 뒤에 먼저 그려 놓고 서서히 사라져요
+function snapLeave() { const o = $('#snap'); o.classList.add('bye'); setTimeout(() => { o.hidden = true; o.classList.remove('bye'); snapUi.stop(); }, 420); }
+// 뒤로 가기로 닫으면 원래 화면으로 돌아가요. 처음 시작할 때 이미 부러뜨렸으면 그대로 시작해요
+function snapClosed() { if (snapGo && snapAt === 'start' && snapUi.broke) return snapDone('snap'); snapGo = null; clearTimeout(snapT); snapUi.stop(); }
+function urge() {
+  if (S.snap === false) return startSos();
+  const L = SNAPPED[toneOf(S.notify.tone)].filter(x => x !== snapSay), say = sayOf(S.notify.tone), back = document.activeElement;
+  openSnap('sos', say.snap, say.push, L[Math.floor(Math.random() * L.length)], () => { startSos(); lastFocus = back; snapLeave(); });
+}
+
 /* ---------- 시트: 뒤로 가기로도 닫혀요 ---------- */
 let lastFocus = null, popping = false;
-const opened = () => $$('.ov').filter(o => !o.hidden);
+const opened = () => $$('.ov').filter(o => !o.hidden && !o.classList.contains('bye'));
 const inHist = () => !!(history.state && history.state.ov);
 function openOv(id) {
   lastFocus = document.activeElement; const o = $(id); o.hidden = false; o.firstElementChild.scrollTop = 0; document.body.style.overflow = 'hidden';
@@ -1489,7 +1510,7 @@ function openOv(id) {
   const b = o.querySelector('[data-act=close]'); if (b) b.focus({ preventScroll: true });
 }
 function hideOv(o) {
-  o.hidden = true; if (o.id === 'clearSheet') askReview(); if (reviewDue) setTimeout(sendReview, 900); if (o.id === 'sos') stopSos(); if (o.id === 'taskSheet') taskClosed();
+  o.hidden = true; if (o.id === 'clearSheet') askReview(); if (reviewDue) setTimeout(sendReview, 900); if (o.id === 'sos') stopSos(); if (o.id === 'snap') snapClosed(); if (o.id === 'taskSheet') taskClosed();
   if (['reasonSheet', 'noteSheet', 'planSheet', 'pledgeSheet', 'notifySheet'].includes(o.id)) renderAll();
   if (!opened().length) document.body.style.overflow = '';
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -1524,7 +1545,7 @@ function restart() {
   L.carry = keep; L.claimed = {}; L.celebrated = {};
   S.resets = (S.resets || 0) + 1; S.quitAt = now; S.seen = 0; S.gd = { at: now, skip: on ? todayKey() : '' }; S.pig = 0; laid = null; slipAt = null;
   if (hit) addCraving({ id, trigger: hit, outcome: 'smoked' });
-  save(true); renderAll(); setTab('home'); window.scrollTo(0, 0); toast(hit ? '다시 시작해요. 남은 담배는 지금 버려요' : '씨앗부터 다시 시작해요'); syncPush(); syncAlarm(); rkSync(true); track('restart');
+  save(true); renderAll(); setTab('home'); window.scrollTo(0, 0); toast(hit ? sayOf(S.notify.tone).again : '씨앗부터 다시 시작해요'); syncPush(); syncAlarm(); rkSync(true); track('restart');
   if (hit && S.fr.on) frSend('slip').catch(() => { });
 }
 function undoRestart(id) {
@@ -1537,24 +1558,24 @@ let slipAt = null;
 // "피웠어요"를 누르면 먼저 지금까지 키운 식물과 모은 돈을 보여 주고 정말 피울지 물어요
 function stay(trig) {
   if (el() < 0) return slip(trig);
-  slipAt = trig; const n = checkDays(), w = gWon(), g = pigOf(w), why = S.note || (S.reasons[0] ? '끊는 이유 · ' + S.reasons[0] : '');
-  $('#stSub').textContent = '금연 ' + lenText(el()) + ' 동안 여기까지 왔어요';
+  slipAt = trig; const n = checkDays(), w = gWon(), g = pigOf(w), why = S.note || (S.reasons[0] ? '끊는 이유 · ' + S.reasons[0] : ''), say = sayOf(S.notify.tone);
+  $('#stayT').textContent = say.stay; $('#stSub').textContent = say.sub(lenText(el()));
   $('#stGot').innerHTML = [[sproutSvg(n), sproutOf(n).name, n ? '체크한 날 ' + num(n) + '일' : '식물'], [pigArt(g.i, g.p), won(w), '모은 돈']].map(x => '<li><i>' + x[0] + '</i><b>' + esc(x[1]) + '</b><span>' + x[2] + '</span></li>').join('');
-  $('#stEnd').textContent = '한 대만 피워도 둘 다 처음부터예요.';
+  $('#stEnd').textContent = say.lose;
   $('#stWhy').hidden = !why; $('#stWhy').textContent = why; openOv('#stay');
 }
 function slip(trig) {
   slipAt = trig || null; const st = pledgeState(), e = Math.max(0, el()), best = Math.max(S.best || 0, e);
   $('#slipT').textContent = trig ? '다시 시작할까요?' : '지금부터 다시 시작할까요?';
   $('#slipKeep').innerHTML = [[lenText(e), '금연'], [sproutOf(checkDays()).name, '식물'], [won(gWon()), '모은 돈']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
-  $('#slipBest').textContent = e >= (S.best || 0) ? '이번이 지금까지의 최고 기록이에요.' : '최고 기록은 ' + lenText(best) + '이에요.';
-  $('#slipPledge').innerHTML = (trig && st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 돌려받지 않아요</p>' : '') + (trig && S.note ? '<p class="slip-note">' + esc(S.note) + '</p>' : '');
+  $('#slipBest').textContent = e >= (S.best || 0) ? '이번이 최고 기록이에요.' : '최고 기록은 ' + lenText(best) + '이에요.';
+  $('#slipPledge').innerHTML = (trig && st === 'active' ? '<p class="pill bad">서약금 ' + esc(won(S.pledge.amount)) + '은 못 돌려받아요</p>' : '') + (trig && S.note ? '<p class="slip-note">' + esc(S.note) + '</p>' : '');
   $('#slipNo').textContent = trig ? '잘못 눌렀어요' : '취소'; openOv('#slip');
 }
 /* 초기화: 나 탭의 맨 아래 단추. 휴대폰과 서버에 남은 기록을 모두 지우고 처음 설치한 상태로 돌아가요 */
 let wipeAt = 0, wiping = false;
 function askWipe() {
-  $('#wpKeep').innerHTML = [[num(freeDays()) + '일', '금연'], [won(saved()), '지킨 돈'], [num(C.length) + '번', '욕구 기록']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
+  $('#wpKeep').innerHTML = [[num(freeDays()) + '일', '금연'], [won(saved()), '아낀 돈'], [num(C.length) + '번', '담배 생각']].map(x => '<div><b>' + esc(x[0]) + '</b><span>' + x[1] + '</span></div>').join('');
   const out = [S.fr.on && '친구 모임', S.rk.on && '순위'].filter(Boolean).join('과 ');
   $('#wpText').textContent = '식물, 저금통, 보상, 퀘스트, 편지, 할 일, 설정도 지워져요.' + (out ? ' ' + out + '에서도 나가요.' : '');
   wipeAt = Date.now(); openOv('#wipeSheet');
@@ -1787,7 +1808,7 @@ function renderAlarm() {
   const has = id => alList().some(a => a.id === id); $('#alNoteTodo').hidden = !has('todo'); $('#alNoteLetter').hidden = !has('letter');
   $('#alRule').textContent = '하루에 두 개까지 보내요. 매일 가는 알림은 세 번 이어서 열어 보지 않으면 이틀에 한 번으로 줄고, 3일 동안 앱을 열지 않으면 멈춰요.' + (has('todo') ? ' 할 일 알림은 정한 시각마다 보내요.' : '');
   $('#alRows').innerHTML = alList().map(a => '<label class="row"><span class="rt">' + esc(a.name) + '<small>' + esc(small[a.id]) + '</small></span><input type="checkbox" class="sw" data-al="' + a.id + '"' + (A.on[a.id] ? ' checked' : '') + (alBusy ? ' disabled' : '') + '></label>' +
-    (A.on[a.id] && pick[a.id] ? '<label class="row"><span class="rt">' + (a.id === 'risk' ? '자주 흔들리는 시각' : '알림 시각') + '</span>' + pick[a.id] + '</label>' : '')).join('');
+    (A.on[a.id] && pick[a.id] ? '<label class="row"><span class="rt">' + (a.id === 'risk' ? '자주 당기는 시각' : '알림 시각') + '</span>' + pick[a.id] + '</label>' : '')).join('');
   $('#alTest').hidden = !(PLATFORM.testing && alAny()); if ($('#alTest').hidden) $('#alOut').hidden = true;
 }
 /* 알림을 권하는 자리: 3분을 마쳤을 때 고비 시간, 보상을 정했을 때 보상 달성. 알림마다 한 번만 권해요.
@@ -1826,7 +1847,7 @@ const ACTS = {
   letters: openBox, letterNew: () => { closeOv('#boxSheet'); openLetter(); }, letterHide: () => { S.letterHide = true; save(true); renderHome(); }, letterSeal: sealLetter, letterRead: b => readLetter(b.dataset.id), letterReply: () => { closeOv('#mailSheet'); openLetter(); }, letterDel: b => delLetter(b.dataset.id),
   ltDay: b => { ltDay = +b.dataset.t; renderLetter(); }, ltStart: b => { const t = $('#ltText'), v = t.value; t.value = (v && !/\n$/.test(v) ? v + '\n' : v) + STARTS[+b.dataset.i]; ltDraft = t.value; renderLetter(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   pigBuys: () => { closeOv('#pigSheet'); renderBuys(); openOv('#buySheet'); },
-  total: openTotal, sos: () => startSos(), close: b => closeOv(b.dataset.ov), checkin,
+  total: openTotal, sos: urge, snapSkip: () => snapDone('skip'), snapOff: () => { S.snap = false; save(true); renderMe(); snapDone('off'); toast('나 탭에서 다시 켤 수 있어요'); }, close: b => closeOv(b.dataset.ov), checkin,
   horizon: b => { horizon = b.dataset.t; renderReward(); },
   buys: () => { renderBuys(); openOv('#buySheet'); },
   step: b => openStep(b.dataset.id), stepSave: saveStep,
@@ -1847,7 +1868,7 @@ const ACTS = {
   calMove: b => { calM = new Date(calM.getFullYear(), calM.getMonth() + +b.dataset.d, 1); renderCal(); },
   delc: b => delCraving(b.dataset.id),
   sosTrig: b => { sosTrig = b.dataset.k; renderSos(); },
-  sosOk: () => { closeOv('#sos'); toast('잘 버텼어요'); addCraving({ trigger: sosTrig, outcome: 'resisted' }); },
+  sosOk: () => { closeOv('#sos'); toast(sayOf(S.notify.tone).ok); addCraving({ trigger: sosTrig, outcome: 'resisted' }); },
   sosFail: () => { const t = sosTrig || 'other'; closeOv('#sos'); stay(t); },
   stayNo: () => { const t = slipAt; closeOv('#stay'); startSos(true); PLATFORM.tap(); if (t !== 'other') { sosTrig = t; renderSos(); } }, staySmoked: () => { const t = slipAt; closeOv('#stay'); slip(t); },
   restart, wipe, askWipe, askRestart: () => { closeOv('#settings'); closeOv('#wipeSheet'); slip(); }, slipNo: () => { const t = slipAt; closeOv('#slip'); if (t) toast('기록하지 않았어요'); }, best: openBest, news: openNews, newsOk, runs: () => { closeOv('#bestSheet'); openTotal(); },
@@ -1892,6 +1913,7 @@ document.addEventListener('change', e => {
   if (!S) return;
   if (TASK_IN[t.id]) TASK_IN[t.id](t);
   else if (t.id === 'gdMove') { S.motion = t.checked; save(true); setCalm(); pigAt.on = false; pigAt.next = pigAt.hold = 0; $('#pigBox').classList.remove('walk', 'sniff'); const h = t.closest('.row').querySelector('small'); if (h) h.remove(); }
+  else if (t.id === 'snOn') { S.snap = t.checked; save(true); }
   else if (t.id === 'ladRatio') { lad().ratio = +t.value; save(true); t.blur(); renderAll(); syncPush(); }
   else if (t.dataset.al) alToggle(t.dataset.al, t.checked);
   else if (t.id === 'al_risk') { S.alarm.riskHour = t.value === 'auto' ? null : +t.value; save(true); renderAlarm(); syncAlarm(); }
@@ -1906,9 +1928,13 @@ $('#taskSheet').addEventListener('submit', e => { e.preventDefault(); const t = 
 $('#reasonForm').addEventListener('submit', e => { e.preventDefault(); addReason($('#reasonIn').value.trim()); $('#reasonIn').value = ''; });
 $('#setupForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#s_quit').value).getTime(); if (!q) return;
-  const per = Math.max(1, +$('#s_per').value || 10), price = Math.max(0, +$('#s_price').value || 0);
-  S = norm({ quitAt: q, perDay: per, price, news: NEWS.v }); S.pledge.until = q + 182 * DAY; S.since = Date.now(); tab = 'home'; save(true); show(); window.scrollTo(0, 0);
-  track('setup_done'); startTour();
+  const per = Math.max(1, +$('#s_per').value || 10), price = Math.max(0, +$('#s_price').value || 0), now = Date.now(), ago = now - q, fresh = ago > -MIN && ago < DAY;
+  openSnap('start', fresh ? '마지막 담배예요' : '담배를 부러뜨려요', fresh ? '가운데를 아래로 밀면 금연 시작이에요' : '가운데를 아래로 밀어요', fresh ? '오늘부터 1일이에요' : ago > 0 ? '벌써 ' + num(ago / DAY) + '일이나 참았네요' : fmtDay(q) + '에 시작해요', () => {
+    S = norm({ quitAt: q, perDay: per, price, news: NEWS.v }); S.pledge.until = q + 182 * DAY; S.since = Date.now(); tab = 'home'; save(true); track('setup_done'); show(); snapLeave();
+    // 뒤로 가기 기록을 먼저 되돌려요. 브라우저가 예전 위치로 되돌리므로 그다음에 맨 위로 가서 사용법을 열어요
+    document.body.style.overflow = ''; if (inHist() && !popping) { popping = true; history.back(); }
+    setTimeout(() => { window.scrollTo(0, 0); startTour(); }, 430);
+  });
 });
 $('#settingsForm').addEventListener('submit', e => {
   e.preventDefault(); const q = new Date($('#e_quit').value).getTime(); if (q && Math.abs(q - S.quitAt) >= MIN) { if (S.bestAck === S.quitAt) S.bestAck = q; S.undo = null; S.quitAt = q; S.seen = 0; }

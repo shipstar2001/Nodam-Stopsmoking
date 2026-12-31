@@ -13,7 +13,7 @@ export async function POST(request) {
   try {
     // 누를 때마다 다른 응원 문구가 와요
     const now = Date.now(), c = pickCheer(cheersFor(sub, now), Array.isArray(sub.cheerRecent) ? sub.cheerRecent.slice(-120) : []);
-    await send(sub.subscription, { tag: 'test', title: '알림이 잘 와요', body: c ? c.text : '오늘도 0개비. 피우고 싶으면 앱을 열어요.', url: '/' });
+    await send(sub.subscription, { tag: 'test', title: '알림이 잘 와요', body: c ? c.text : '오늘도 참아 봐요. 피우고 싶으면 앱부터 열어요.', url: '/' });
     return json({ ok: true });
   } catch (e) {
     if (e.statusCode === 404 || e.statusCode === 410) { await delSub(id); return json({ error: '구독이 만료됐어요. 알림을 다시 켜 주세요' }, 410); }

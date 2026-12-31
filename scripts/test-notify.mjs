@@ -37,8 +37,8 @@ assert.equal(late[0].title, '금연 14일 달성');
 const nine = Date.UTC(2026, 11, 12, 14, 10); // 12/12 23:10 KST
 assert.deepEqual(localParts(nine, 'Asia/Seoul'), { date: '2026-12-12', hour: 23, min: 10 });
 const dly = only(plan({ ...sub, lastAt: lastPassed(nine - quitAt), lastOpen: nine }, nine), 'daily')[0];
-assert.match(dly.title, /^비흡연자 2일째 · [\d,]+원 아낌$/);
-assert.match(dly.body, /^오늘 체크 아직이에요/);
+assert.match(dly.title, /^금연 2일째 · [\d,]+원 아꼈어요$/);
+assert.match(dly.body, /^오늘 체크 아직 안 했어요/);
 assert.doesNotMatch(only(plan({ ...sub, checkedDay: '2026-12-12', lastAt: lastPassed(nine - quitAt), lastOpen: nine }, nine), 'daily')[0].body, /체크 아직/);
 assert.equal(only(plan({ ...sub, lastDaily: '2026-12-12', lastOpen: nine }, nine), 'daily').length, 0);
 // 날마다 문구가 바뀜(일주일 중 3가지 이상)
@@ -55,7 +55,7 @@ assert.match(h.title, /절반/);
 assert.equal(only(plan({ ...sub, lastOpen: half, lastReward: h.patch.lastReward }, half), 'reward').length, 0);
 const full = quitAt + 9 * DAY; // 45개비 = 10,125원
 const f = only(plan({ ...sub, lastOpen: full, lastReward: h.patch.lastReward }, full), 'reward')[0];
-assert.match(f.title, /보상 받을 때예요: 러닝화/);
+assert.match(f.title, /^이제 러닝화 사도 돼요$/);
 // 새 보상(base가 바뀜)은 처음부터
 assert.equal(only(plan({ ...sub, vows: { ...vows, reward: { name: '책', price: 20000, base: 10125 } }, lastOpen: full, lastReward: f.patch.lastReward }, full), 'reward').length, 0);
 
@@ -65,7 +65,7 @@ const ls = { ...sub, vows: { ...vows, reward: lad } };
 assert.equal(rewardState(ls, 6 * DAY).stage, 50);   // 통장 3,375원 ≥ 3,000원이지만 6일째
 assert.equal(rewardState(ls, 7.1 * DAY).stage, 100);
 const lf = only(plan({ ...ls, lastOpen: quitAt + 7.1 * DAY, lastReward: { id: rewardState(ls, 6 * DAY).id, stage: 50 } }, quitAt + 7.1 * DAY), 'reward')[0];
-assert.match(lf.title, /^1주 보상 받을 때예요: 김밥$/);
+assert.match(lf.title, /^이제 김밥 사도 돼요$/);
 assert.equal(rewardState({ ...ls, vows: { ...vows, reward: { ...lad, spent: 2000 } } }, 7.1 * DAY).stage, 50); // 이미 쓴 돈은 빼고(1,994원)
 
 // 7) 흔들리는 시간: 계획 문구 포함

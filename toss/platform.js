@@ -33,5 +33,6 @@ export const PLATFORM = {
   // 콘솔 > 분석 > 이벤트에 쌓여요. 이름과 숫자만 보내고 사용자가 적은 글은 보내지 않아요.
   log(name, params = {}) { try { Promise.resolve(Analytics.log({ log_name: name, log_type: 'event', params })).catch(() => { }); } catch { } },
   async review() { try { if (!Review.request.isSupported()) return false; await Review.request(); return true; } catch (e) { console.warn('review', e); return false; } },
-  tap() { try { Promise.resolve(Device.triggerHaptic({ type: 'tap' })).catch(() => { }); } catch { } }
+  tap() { try { Promise.resolve(Device.triggerHaptic({ type: 'tap' })).catch(() => { }); } catch { } },
+  hit() { try { Promise.resolve(Device.triggerHaptic({ type: 'basicMedium' })).catch(() => { }); } catch { } } // 담배가 부러질 때
 };

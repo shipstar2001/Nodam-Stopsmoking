@@ -102,8 +102,8 @@ export function plan(sub, now) {
       if (c) {
         const patch = { lastCheer: { date: lp.date, hours: [...sentMap, lp.hour] }, cheerRecent: [...recent, c.id].slice(-120), lastCheerCat: c.cat };
         if (main) patch.lastDaily = lp.date;
-        const unchecked = main && sub.checkedDay !== lp.date ? '오늘 체크 아직이에요. ' : '';
-        out.push({ tag: main ? 'daily' : 'cheer', title: main ? `비흡연자 ${day}일째 · ${won(m.money)} 아낌` : cheerTitle(c, day), body: unchecked + c.text, patch });
+        const unchecked = main && sub.checkedDay !== lp.date ? '오늘 체크 아직 안 했어요. ' : '';
+        out.push({ tag: main ? 'daily' : 'cheer', title: main ? `금연 ${day}일째 · ${won(m.money)} 아꼈어요` : cheerTitle(c, day), body: unchecked + c.text, patch });
       }
     }
   }
@@ -114,8 +114,8 @@ export function plan(sub, now) {
     const prev = sub.lastReward && sub.lastReward.id === rs.id ? Number(sub.lastReward.stage) || 0 : 0;
     if (rs.stage > prev) {
       out.push(rs.stage === 100
-        ? { tag: 'reward', title: `${rs.label ? rs.label + ' ' : ''}보상 받을 때예요: ${rs.name}`, body: `보상 통장에 ${won(rs.price)}이 모였어요. 약속대로 사고, 앱에서 '샀어요'를 누르면 다음 단계가 시작돼요.`, patch: { lastReward: { id: rs.id, stage: 100 } } }
-        : { tag: 'reward', title: `${rs.name}까지 절반 왔어요`, body: `보상 통장에 ${won(rs.price / 2)} 넘게 모였어요. 이대로면 약 ${rs.days}일 뒤에 받을 수 있어요.`, patch: { lastReward: { id: rs.id, stage: 50 } } });
+        ? { tag: 'reward', title: `이제 ${rs.name} 사도 돼요`, body: `${won(rs.price)} 다 모였어요. 산 다음에 앱에서 '샀어요'를 눌러요.`, patch: { lastReward: { id: rs.id, stage: 100 } } }
+        : { tag: 'reward', title: `${rs.name} 값이 절반 모였어요`, body: `${won(rs.price / 2)} 넘게 모였어요. 이대로면 ${rs.days}일쯤 뒤에 살 수 있어요.`, patch: { lastReward: { id: rs.id, stage: 50 } } });
     }
   }
 
@@ -125,7 +125,7 @@ export function plan(sub, now) {
   const rh = p.riskHour === null || p.riskHour === undefined ? NaN : Number(p.riskHour);
   if (p.risk && away < AWAY && sub.lastRisk !== lp.date && (Number.isInteger(pk) ? before >= 0 && before < 30 : Number.isInteger(rh) && lp.hour === rh)) {
     const planText = p.vows !== false && sub.vows && sub.vows.riskPlan ? ` 이럴 땐: ${sub.vows.riskPlan}` : '';
-    out.push({ tag: 'risk', title: Number.isInteger(pk) ? '곧 자주 흔들리던 시간이에요' : '자주 흔들리던 시간이에요', body: `${Number.isInteger(pk) ? `${pk < 12 ? '오전 ' + pk : pk === 12 ? '낮 12' : '오후 ' + (pk - 12)}시쯤이에요.` : `${rh}시부터 4시간.`}${planText} 피우고 싶으면 앱의 빨간 버튼을 눌러요.`, patch: { lastRisk: lp.date } });
+    out.push({ tag: 'risk', title: Number.isInteger(pk) ? '곧 담배가 자주 당기던 시간이에요' : '담배가 자주 당기던 시간이에요', body: `${Number.isInteger(pk) ? `${pk < 12 ? '오전 ' + pk : pk === 12 ? '낮 12' : '오후 ' + (pk - 12)}시쯤이에요.` : `${rh}시부터 4시간.`}${planText} 피우고 싶으면 앱의 빨간 버튼을 눌러요.`, patch: { lastRisk: lp.date } });
   }
 
   // 5) 주간 리포트: 지난주에 앱을 열었고 이번 주에는 아직 안 연 사람에게 월요일 아침 한 번
@@ -141,10 +141,10 @@ export function plan(sub, now) {
       const away = Math.floor((now - lo) / DAY);
       const v = p.vows !== false ? (sub.vows || {}) : {};
       const pool = [
-        `${away}일째 소식이 없어요. 오늘로 비흡연자 ${day}일째, ${won(m.money)}을 아꼈어요.`,
-        `혹시 피웠어도 괜찮아요. 지금까지의 총 기록은 그대로 남아 있어요.`,
-        ...(v.note ? [`예전의 내가 남긴 말: '${v.note}'`] : []),
-        ...((v.reasons || []).slice(0, 2).map(r => `'${r}' 기억하죠? 잠깐 들러서 확인해요.`))
+        `${away}일 동안 안 보이네요. 오늘로 금연 ${day}일째, ${won(m.money)} 아꼈어요.`,
+        `혹시 피웠어도 괜찮으니까 들어와요. 누적 기록은 그대로 있어요.`,
+        ...(v.note ? [`전에 이렇게 써 뒀어요. '${v.note}'`] : []),
+        ...((v.reasons || []).slice(0, 2).map(r => `'${r}' 이것 때문에 끊는 거잖아요. 잠깐 들렀다 가요.`))
       ];
       out.push({ tag: 'nudge', title: '잘 지내고 있어요?', body: pick(pool, seedOf(lp.date + count)), patch: { lastNudge: now, nudgeFor: lo, nudgeCount: count + 1 } });
     }

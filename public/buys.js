@@ -41,7 +41,12 @@ export function canBuy(money, n = 3) {
 }
 // 아직 못 사는 것 중 가장 싼 것
 export const nextBuy = money => BUYS.find(b => b.price > money) || null;
-export const buyLabel = b => b.name + ' ' + b.k + b.unit;
+// 문장에 넣을 이름: '치킨 두 마리', '삼겹살 2인분', '제주 2박 3일 여행'. 뒤에 '값'이나 '살 돈'을 붙여 써요
+const NUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'], SHORT = { samgyup: ['삼겹살', '인분'], movie: ['영화', '편'], gym: ['헬스장', '달'] };
+export function buyLabel(b) {
+  const [name, unit] = SHORT[b.id] || [b.name, b.unit];
+  return unit === '인분' ? name + ' ' + b.k + unit : unit === '번' && b.k === 1 ? name : name + ' ' + (NUM[b.k] ? NUM[b.k] + ' ' + unit : b.k + unit);
+}
 
 // 그래프용 음식 사다리: 가장 최근에 모은 음식, 다음 음식(음식이 끝나면 다른 물건)
 export const FOODS = BUYS.filter(b => b.food);

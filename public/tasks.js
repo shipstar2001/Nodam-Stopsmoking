@@ -5,11 +5,11 @@ const HOUR = 36e5, DAY = 864e5, KST = 9 * HOUR;
 // kind: 화면에 더 보여 줄 것. people 알릴 사람과 문자, visit 예약과 방문 기록, daily 매일 할 일로 만들기, pledge 서약금
 export const GUIDES = [
   { id: 'toss', icon: 'bag', title: '담배와 라이터 버리기', why: '한 곳씩 확인하면서 버려요.', steps: ['옷 주머니와 가방', '서랍과 책상', '차 안', '회사나 학교', '라이터와 재떨이'] },
-  { id: 'tell', icon: 'people', title: '주변에 알리기', why: '담배를 권하지 말아 달라고 부탁해요.', steps: [], kind: 'people' },
+  { id: 'tell', icon: 'people', title: '주변에 알리기', why: '담배 권하지 말아 달라고 말해 둬요.', steps: [], kind: 'people' },
   { id: 'clinic', icon: 'phone', title: '보건소 금연클리닉 등록하기', why: '상담과 니코틴 보조제가 무료예요.', steps: ['전화로 예약하기', '하루 개비 수와 피운 기간 적어 가기', '첫 상담 받기'], kind: 'visit' },
   { id: 'aid', icon: 'shield', title: '금연보조제 챙기기', why: '임신 중이거나 치료받는 병이 있으면 의사와 먼저 상의해요.', steps: ['보건소, 약국, 병원 중 고르기', '나에게 맞는 종류 물어보기', '쓰는 법과 기간 확인하기'], kind: 'daily' },
   { id: 'doctor', icon: 'heart', title: '불편한 곳 진료 받기', why: '가슴 통증이 몇 분 넘게 이어지면 바로 119에 전화해요.', steps: ['증상과 시작한 날 적기', '병원 예약하기', '얼마나 피웠는지 말하기'], kind: 'visit' },
-  { id: 'pledge', icon: 'won', title: '서약금 맡기기', why: '믿는 사람에게 맡기고, 지키면 돌려받아요.', steps: [], kind: 'pledge' }
+  { id: 'pledge', icon: 'won', title: '서약금 맡기기', why: '믿는 사람한테 맡기고, 안 피우면 돌려받아요.', steps: [], kind: 'pledge' }
 ];
 export const guideOf = id => GUIDES.find(g => g.id === id);
 export const REPEATS = { '': '안 함', day: '매일', weekday: '평일', week: '매주' };

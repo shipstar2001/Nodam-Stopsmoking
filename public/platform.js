@@ -12,5 +12,6 @@ export const PLATFORM = {
   async inviteLink(code) { return location.origin + '/?f=' + code; },
   log() { },                            // 이벤트 기록은 토스 앱에서만 해요
   review: null,                         // 리뷰 요청도 토스 앱에만 있어요
-  tap() { if (navigator.vibrate) navigator.vibrate(8); }
+  tap() { if (navigator.vibrate) navigator.vibrate(8); },
+  hit() { if (navigator.vibrate) navigator.vibrate([16, 26, 34]); } // 담배가 부러질 때
 };

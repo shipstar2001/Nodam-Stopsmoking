@@ -3,7 +3,7 @@ export const LETTER_DAYS = [7, 14, 30];
 export const LETTER_MAX = 500;
 export const OPEN_HOUR = 9;
 // 첫 문장을 고르면 이어서 쓸 수 있어요
-export const STARTS = ['지금 가장 힘든 건 ', '담배를 끊으려는 이유는 ', '이 편지를 읽을 때쯤엔 '];
+export const STARTS = ['요즘 제일 힘든 건 ', '내가 담배를 끊는 이유는 ', '이거 읽을 때쯤이면 '];
 
 // 쓴 날로부터 며칠 뒤 오전 9시에 열려요
 export function openAt(at, days) { const d = new Date(at); d.setDate(d.getDate() + days); d.setHours(OPEN_HOUR, 0, 0, 0); return d.getTime(); }
